@@ -4,6 +4,7 @@ namespace Proteo\DrupalBackend\Cache;
 
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Descriptor\HttpConfig;
 use Proteo\DrupalBackend\Descriptor\Source;
 
 /**
@@ -29,16 +30,16 @@ class DrupalManager
 
     public function client(Source $source): DrupalClient
     {
-        // A Source's own overrides win over the shared defaults.
-        $setting = fn (string $key): int => (int) ($source->overrides[$key] ?? config('drupal.'.$key));
+        // A Source's own overrides win over the shared settings.
+        $http = HttpConfig::from((array) config('drupal'))->with($source->overrides, "sources.$source->name");
 
         return new DrupalClient(
             baseUrl: $source->baseUrl,
             jsonapiPath: $source->jsonapiPath,
-            timeout: $setting('timeout'),
-            connectTimeout: $setting('connect_timeout'),
-            retries: $setting('retries'),
-            retryDelayMs: $setting('retry_delay_ms'),
+            timeout: $http->timeout,
+            connectTimeout: $http->connectTimeout,
+            retries: $http->retries,
+            retryDelayMs: $http->retryDelayMs,
         );
     }
 

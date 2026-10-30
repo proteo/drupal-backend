@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorFactory;
@@ -22,7 +23,7 @@ use Proteo\DrupalBackend\Search\SearchBackend;
 /**
  * Smoke tests generated from a project's descriptor, for its own test suite.
  *
- * Use it in a Laravel test case. The descriptor comes from `config('drupal-backend')`;
+ * Use it in a Laravel test case. The descriptor comes from `config('drupal')`;
  * override `descriptorConfig()` to test another one. Page tests skip until the
  * routes they exercise are registered, then run on their own.
  */
@@ -35,12 +36,12 @@ trait DescriptorSmokeTests
      */
     protected function descriptorConfig(): array
     {
-        return config('drupal-backend');
+        return config('drupal');
     }
 
     protected function setUpDescriptorSmokeTests(): void
     {
-        config(['drupal-backend' => $this->descriptorConfig()]);
+        config(['drupal' => $this->descriptorConfig()]);
         $this->app->forgetInstance(Descriptor::class);
     }
 
@@ -48,11 +49,11 @@ trait DescriptorSmokeTests
     {
         $descriptor = (new DescriptorFactory)->make($this->descriptorConfig());
 
-        $this->assertSame([], (new DescriptorValidator)->problems($descriptor, app(SearchBackend::class)->capabilities()));
+        $this->assertSame([], (new DescriptorValidator(app(EntityClassResolver::class)))->problems($descriptor, app(SearchBackend::class)->capabilities()));
 
         // Unknown keys are ignored by the package, so they warn instead of failing the test.
         foreach (DescriptorSchema::unknownKeys($this->descriptorConfig()) as $problem) {
-            fwrite(STDERR, "\nWARNING drupal-backend descriptor: $problem\n");
+            fwrite(STDERR, "\nWARNING drupal descriptor: $problem\n");
         }
     }
 

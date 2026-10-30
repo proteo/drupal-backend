@@ -23,6 +23,9 @@ final readonly class Descriptor
         public RoutesConfig $routes = new RoutesConfig,
         public WebhookConfig $webhook = new WebhookConfig,
         public LimitsConfig $limits = new LimitsConfig,
+        public HttpConfig $http = new HttpConfig,
+        public CacheConfig $cache = new CacheConfig,
+        public RelatedConfig $related = new RelatedConfig,
         public int $schemaVersion = self::SCHEMA_VERSION,
     ) {}
 

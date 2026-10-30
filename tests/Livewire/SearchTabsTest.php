@@ -32,7 +32,7 @@ class SearchTabsTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
-        $app['config']->set('drupal-backend', $this->descriptorConfig());
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), $this->descriptorConfig()));
         $app['config']->set('drupal.cache.enabled', false);
     }
 

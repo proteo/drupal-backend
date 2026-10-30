@@ -5,11 +5,11 @@ namespace Proteo\DrupalBackend\Content;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 
 /**
- * Builds entities, using the project's subclass when the descriptor names one.
+ * Builds entities, using the project's subclass when there is one for the content type.
  */
 class EntityFactory
 {
-    public function __construct(private readonly Descriptor $descriptor) {}
+    public function __construct(private readonly Descriptor $descriptor, private readonly ?EntityClassResolver $classes = null) {}
 
     /**
      * @param  array<string, mixed>  $values
@@ -17,7 +17,7 @@ class EntityFactory
     public function make(string $contentType, string $id, ?string $path, array $values = [], ?Extras $extras = null): Entity
     {
         $type = $this->descriptor->contentType($contentType);
-        $class = $type->entity ?? Entity::class;
+        $class = $this->classes?->for($type) ?? Entity::class;
 
         return new $class($type, $id, $path, $values, $extras ?? new Extras);
     }

@@ -181,16 +181,6 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertSame('reviews', $this->descriptor($config)->contentType('track')->source);
     }
 
-    public function test_the_package_default_config_is_merged_one_level_deep(): void
-    {
-        $this->assertSame(3, config('drupal-backend.schema_version'));
-        $this->assertSame([], config('drupal-backend.content_types'));
-
-        config(['drupal-backend.limits' => ['content' => 5]]);
-
-        $this->assertSame(5, config('drupal-backend.limits.content'));
-    }
-
     public function test_a_schema_version_mismatch_fails_with_an_upgrade_pointer(): void
     {
         $config = $this->fixture('conference');
@@ -299,6 +289,17 @@ class DescriptorFactoryTest extends DescriptorTestCase
 
         $this->expectException(InvalidDescriptor::class);
         $this->expectExceptionMessage('content_types.speaker.facet_of');
+
+        $this->descriptor($config);
+    }
+
+    public function test_the_entity_key_is_removed_and_points_at_the_naming_convention(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['entity'] = 'App\\Content\\Talk';
+
+        $this->expectException(InvalidDescriptor::class);
+        $this->expectExceptionMessage('content_types.talk.entity: drop it: the Entity class is found by name');
 
         $this->descriptor($config);
     }

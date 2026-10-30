@@ -19,7 +19,6 @@ final readonly class ContentType
      * @param  array<string, string>  $referencedBy  Content type key to the field holding this type's UUID.
      * @param  array<string, string>  $routes  Page slug to URL.
      * @param  array{item?: string, index?: string}  $views
-     * @param  ?class-string  $entity  Optional project subclass of the Entity base.
      * @param  array<string, string>  $dottedIncludes  Dotted include entries (`documents.file`) to their expanded path.
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
      * @param  ?string  $suggestSubtitle  Content relation whose first entry's name is shown beside a search suggestion.
@@ -51,7 +50,6 @@ final readonly class ContentType
         public bool $optional = false,
         public ?SeoConfig $seo = null,
         public array $views = [],
-        public ?string $entity = null,
         public array $routes = [],
         public ?string $suggestSubtitle = null,
         public bool $served = true,

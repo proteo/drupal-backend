@@ -3,7 +3,9 @@
 namespace Proteo\DrupalBackend;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +18,7 @@ use Proteo\DrupalBackend\Console\DrupalContract;
 use Proteo\DrupalBackend\Console\FlushDrupalCache;
 use Proteo\DrupalBackend\Console\ValidateDrupalBackend;
 use Proteo\DrupalBackend\Content\ContentMapper;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Content\Related\NativeRelatedStrategy;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
@@ -23,7 +26,9 @@ use Proteo\DrupalBackend\Contract\ContractGenerator;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorFactory;
 use Proteo\DrupalBackend\Descriptor\DescriptorLoader;
+use Proteo\DrupalBackend\Descriptor\DescriptorSchema;
 use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
+use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 use Proteo\DrupalBackend\Http\ContentRoutes;
 use Proteo\DrupalBackend\Http\InfrastructureRoutes;
 use Proteo\DrupalBackend\Search\NativeQueries;
@@ -37,17 +42,21 @@ class DrupalBackendServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/drupal-backend.php', 'drupal-backend');
-        $this->replaceConfigRecursivelyFrom(__DIR__.'/../config/drupal.php', 'drupal');
+        // config/drupal-backend.php is gone: its content now lives in config/drupal.php.
+        if ($this->app['config']->has('drupal-backend')) {
+            throw InvalidDescriptor::legacyConfig();
+        }
+
+        $this->mergeInfrastructureDefaults();
 
         $this->app->singleton(DescriptorLoader::class, fn ($app) => new DescriptorLoader(
             new DescriptorFactory,
-            new DescriptorValidator,
+            new DescriptorValidator($app->make(EntityClassResolver::class)),
             $app->make(LoggerInterface::class),
             $app->isProduction(),
         ));
 
-        $this->app->singleton(Descriptor::class, fn ($app) => $app->make(DescriptorLoader::class)->load($app['config']->get('drupal-backend')));
+        $this->app->singleton(Descriptor::class, fn ($app) => $app->make(DescriptorLoader::class)->load($app['config']->get('drupal')));
 
         $this->app->singleton(DrupalManager::class);
 
@@ -72,6 +81,8 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         $this->app->singleton(TermSanitiser::class, fn ($app) => new TermSanitiser($app->make(Descriptor::class)->search));
 
+        // Where a project keeps its Entity subclasses: App\Content, found by entity type and bundle.
+        $this->app->singleton(EntityClassResolver::class, fn ($app) => new EntityClassResolver(rtrim($app->getNamespace(), '\\').'\\Content'));
         $this->app->singleton(EntityFactory::class);
         $this->app->singleton(ContentMapper::class, fn ($app) => new ContentMapper(
             $app->make(Descriptor::class),
@@ -94,7 +105,6 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         Blade::componentNamespace('Proteo\\DrupalBackend\\View\\Components', 'drupal');
 
-        $this->publishes([__DIR__.'/../config/drupal-backend.php' => config_path('drupal-backend.php')], 'drupal-backend-config');
         $this->publishes([__DIR__.'/../config/drupal.php' => config_path('drupal.php')], 'drupal-backend-config');
 
         if ($this->app->runningInConsole()) {
@@ -102,7 +112,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         }
 
         // Fail at boot, not on the first request, when the descriptor is broken.
-        if ($this->app['config']->get('drupal-backend.content_types') !== []) {
+        if ($this->hasContentTypes()) {
             $this->app->make(Descriptor::class);
         }
 
@@ -115,9 +125,30 @@ class DrupalBackendServiceProvider extends ServiceProvider
         $this->registerRoutes();
     }
 
+    /**
+     * Only the settings for talking to Drupal are merged: the sources and content types in the
+     * published file are an example, and must not run in a project that never published it.
+     */
+    private function mergeInfrastructureDefaults(): void
+    {
+        if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached()) {
+            return;
+        }
+
+        $defaults = Arr::only(require __DIR__.'/../config/drupal.php', DescriptorSchema::INFRASTRUCTURE_KEYS);
+        $config = $this->app['config'];
+
+        $config->set('drupal', array_replace_recursive($defaults, (array) $config->get('drupal', [])));
+    }
+
+    private function hasContentTypes(): bool
+    {
+        return (array) $this->app['config']->get('drupal.content_types', []) !== [];
+    }
+
     private function registerRoutes(): void
     {
-        if ($this->app->routesAreCached() || $this->app['config']->get('drupal-backend.content_types') === []) {
+        if ($this->app->routesAreCached() || ! $this->hasContentTypes()) {
             return;
         }
 
@@ -135,7 +166,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
      */
     private function defineRateLimiters(): void
     {
-        if ($this->app['config']->get('drupal-backend.content_types') === []) {
+        if (! $this->hasContentTypes()) {
             return;
         }
 

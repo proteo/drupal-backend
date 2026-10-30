@@ -17,8 +17,8 @@ class ContentRoutesTest extends TestCase
     {
         // The web middleware group encrypts cookies.
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
-        $app['config']->set('drupal-backend', require __DIR__.'/../Fixtures/conference.php');
-        $app['config']->set('drupal-backend.content_types.page.routes', ['about' => '/about']);
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
+        $app['config']->set('drupal.content_types.page.routes', ['about' => '/about']);
     }
 
     public function test_primary_and_facet_types_get_item_and_listing_routes(): void
@@ -45,7 +45,7 @@ class ContentRoutesTest extends TestCase
     public function test_a_project_view_wins_over_the_package_view(): void
     {
         $this->app['view']->addNamespace('project', __DIR__.'/../Fixtures/views');
-        $this->app['config']->set('drupal-backend.content_types.talk.views.index', 'project::listing');
+        $this->app['config']->set('drupal.content_types.talk.views.index', 'project::listing');
         $this->app->forgetInstance(Descriptor::class);
 
         $this->get(route('talk.index'))->assertOk()->assertSee('project listing');

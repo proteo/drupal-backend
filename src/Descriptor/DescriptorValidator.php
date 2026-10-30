@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Descriptor;
 
 use Proteo\DrupalBackend\Content\Entity;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\EntityDecorator;
 use Proteo\DrupalBackend\Search\Capabilities;
 
@@ -18,6 +19,11 @@ class DescriptorValidator
     public const array RESERVED_PARAMETERS = ['q', 'sort', 'tab', 'page'];
 
     /**
+     * @param  ?EntityClassResolver  $entities  Without it the Entity classes are not checked.
+     */
+    public function __construct(private readonly ?EntityClassResolver $entities = null) {}
+
+    /**
      * @param  ?Capabilities  $capabilities  What the bound search backend can do; without it the rules that depend on it are skipped,
      *                                       since the descriptor loads before the backend can be resolved.
      * @return list<string> One message per problem; empty when the descriptor is sound.
@@ -26,6 +32,7 @@ class DescriptorValidator
     {
         $problems = [];
 
+        $this->settings($descriptor, $problems);
         $this->sources($descriptor, $problems);
 
         foreach ($descriptor->contentTypes as $type) {
@@ -40,6 +47,30 @@ class DescriptorValidator
     }
 
     /**
+     * The numbers and patterns declared raw in the config: the factory casts them, the range is checked here.
+     *
+     * @param  list<string>  $problems
+     */
+    private function settings(Descriptor $descriptor, array &$problems): void
+    {
+        array_push($problems, ...$descriptor->http->problems('drupal'), ...$descriptor->cache->problems(), ...$descriptor->related->problems());
+
+        if ($descriptor->webhook->tolerance < 1) {
+            $problems[] = "webhook.tolerance: [{$descriptor->webhook->tolerance}] must be at least 1 second.";
+        }
+
+        foreach (['content' => $descriptor->limits->content, 'search_suggest' => $descriptor->limits->searchSuggest, 'drupal_webhook' => $descriptor->limits->drupalWebhook] as $name => $limit) {
+            if ($limit < 1) {
+                $problems[] = "limits.$name: [$limit] must be at least 1 request per minute.";
+            }
+        }
+
+        if (@preg_match('{^(?:'.$descriptor->routes->aliasPattern.')$}', '') === false) {
+            $problems[] = "routes.alias_pattern: [{$descriptor->routes->aliasPattern}] is not a valid regular expression.";
+        }
+    }
+
+    /**
      * @param  list<string>  $problems
      */
     private function sources(Descriptor $descriptor, array &$problems): void
@@ -49,6 +80,16 @@ class DescriptorValidator
         }
 
         foreach ($descriptor->sources as $source) {
+            if (preg_match('#^https?://[^/\s]+#i', $source->baseUrl) !== 1) {
+                $problems[] = "sources.$source->name.base_url: [$source->baseUrl] must start with http:// or https:// and name a host.";
+            }
+
+            if ($source->webhookTolerance !== null && $source->webhookTolerance < 1) {
+                $problems[] = "sources.$source->name.webhook.tolerance: [$source->webhookTolerance] must be at least 1 second.";
+            }
+
+            array_push($problems, ...$descriptor->http->with($source->overrides, "sources.$source->name")->problems("sources.$source->name"));
+
             foreach ($source->flushAlsoSources as $other) {
                 if (! isset($descriptor->sources[$other])) {
                     $problems[] = "sources.$source->name.flush.also.sources: unknown source [$other].";
@@ -117,8 +158,14 @@ class DescriptorValidator
             }
         }
 
-        if ($type->entity !== null && ! is_a($type->entity, Entity::class, true)) {
-            $problems[] = "$at.entity: [$type->entity] must be a class extending ".Entity::class.'.';
+        if ($type->perPage !== null && $type->perPage < 1) {
+            $problems[] = "$at.per_page: [$type->perPage] must be at least 1.";
+        }
+
+        $class = $this->entities?->find($type);
+
+        if ($class !== null && ! is_a($class, Entity::class, true)) {
+            $problems[] = "$at: [$class] is found by name for entity type [$type->entityType] and bundle [$type->bundle], so it must extend ".Entity::class.'.';
         }
 
         if ($type->decorator !== null && ! is_a($type->decorator, EntityDecorator::class, true)) {
@@ -339,6 +386,16 @@ class DescriptorValidator
 
         if (! $search->enabled) {
             return;
+        }
+
+        foreach (['cache' => $search->cacheSeconds, 'per_page' => $search->perPage, 'native_limit' => $search->nativeLimit, 'suggestions.limit' => $search->suggestionLimit, 'term.min' => $search->termMin, 'term.max_words' => $search->termMaxWords] as $name => $value) {
+            if ($value < ($name === 'cache' ? 0 : 1)) {
+                $problems[] = "search.$name: [$value] must be at least ".($name === 'cache' ? '0' : '1').'.';
+            }
+        }
+
+        if ($search->termMin > $search->termMax) {
+            $problems[] = "search.term: min [$search->termMin] cannot be more than max [$search->termMax].";
         }
 
         $searchable = $descriptor->searchableTypes();

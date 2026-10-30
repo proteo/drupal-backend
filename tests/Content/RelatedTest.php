@@ -263,7 +263,7 @@ class RelatedTest extends DescriptorTestCase
 
     public function test_the_component_renders_the_related_entries_and_lets_configuration_errors_out(): void
     {
-        config(['drupal-backend' => $this->fixture('conference')]);
+        config(['drupal' => array_replace(config('drupal'), $this->fixture('conference'))]);
         $this->app->forgetInstance(Descriptor::class);
         $this->app->forgetInstance(ContentMapper::class);
         $this->fakeCandidates(['talk' => [$this->talk('other', 'c1')]]);
@@ -283,7 +283,7 @@ class RelatedTest extends DescriptorTestCase
 
     public function test_the_component_renders_its_slot_instead_of_the_default_view(): void
     {
-        config(['drupal-backend' => $this->fixture('conference')]);
+        config(['drupal' => array_replace(config('drupal'), $this->fixture('conference'))]);
         $this->app->forgetInstance(Descriptor::class);
         $this->app->forgetInstance(ContentMapper::class);
         $this->fakeCandidates(['talk' => [$this->talk('other', 'c1')]]);
@@ -304,7 +304,7 @@ class RelatedTest extends DescriptorTestCase
 
     public function test_the_component_renders_no_slot_when_nothing_matches(): void
     {
-        config(['drupal-backend' => $this->fixture('conference')]);
+        config(['drupal' => array_replace(config('drupal'), $this->fixture('conference'))]);
         $this->app->forgetInstance(Descriptor::class);
         Http::fake(['*' => Http::response('', 503)]);
 
@@ -315,7 +315,7 @@ class RelatedTest extends DescriptorTestCase
 
     public function test_the_component_renders_nothing_when_the_backend_fails(): void
     {
-        config(['drupal-backend' => $this->fixture('conference')]);
+        config(['drupal' => array_replace(config('drupal'), $this->fixture('conference'))]);
         $this->app->forgetInstance(Descriptor::class);
         Http::fake(['*' => Http::response('', 503)]);
 

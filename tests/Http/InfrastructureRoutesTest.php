@@ -17,10 +17,10 @@ class InfrastructureRoutesTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
-        $app['config']->set('drupal-backend', require __DIR__.'/../Fixtures/conference.php');
-        $app['config']->set('drupal-backend.sources.reviews.webhook.secret', 'reviews-secret');
-        $app['config']->set('drupal-backend.sources.default.flush.also.sources', ['reviews']);
-        $app['config']->set('drupal-backend.limits.search_suggest', 2);
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
+        $app['config']->set('drupal.sources.reviews.webhook.secret', 'reviews-secret');
+        $app['config']->set('drupal.sources.default.flush.also.sources', ['reviews']);
+        $app['config']->set('drupal.limits.search_suggest', 2);
     }
 
     /**

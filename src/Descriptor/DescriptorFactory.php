@@ -51,6 +51,9 @@ class DescriptorFactory
             routes: $this->routes($this->map($config, 'routes')),
             webhook: $this->webhook($this->map($config, 'webhook')),
             limits: $this->limits($this->map($config, 'limits')),
+            http: HttpConfig::from($config),
+            cache: CacheConfig::from($this->map($config, 'cache')),
+            related: RelatedConfig::from($this->map($config, 'related')),
         );
     }
 
@@ -64,15 +67,41 @@ class DescriptorFactory
 
         return new Source(
             name: $name,
-            baseUrl: rtrim($this->string($data, 'base_url', "sources.$name"), '/'),
+            baseUrl: rtrim($this->baseUrl($data, "sources.$name"), '/'),
             jsonapiPath: '/'.(trim((string) ($data['jsonapi_path'] ?? ''), '/') ?: 'jsonapi'),
             filesPath: ($files = trim((string) ($data['files_path'] ?? ''), '/')) === '' ? '' : '/'.$files,
             frontendUrl: isset($data['frontend_url']) && $data['frontend_url'] !== '' ? rtrim((string) $data['frontend_url'], '/') : null,
             webhookSecret: isset($webhook['secret']) && $webhook['secret'] !== '' ? (string) $webhook['secret'] : null,
             webhookTolerance: isset($webhook['tolerance']) ? (int) $webhook['tolerance'] : null,
             flushAlsoSources: array_values(array_map('strval', (array) ($flush['sources'] ?? []))),
-            overrides: array_diff_key($data, array_flip(DescriptorSchema::sourceKeys())),
+            overrides: $this->httpOverrides($data, "sources.$name"),
         );
+    }
+
+    /**
+     * The HTTP settings this Source declares itself; the others come from the shared ones.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function httpOverrides(array $data, string $at): array
+    {
+        $overrides = array_filter(array_intersect_key($data, array_flip(HttpConfig::KEYS)), fn (mixed $value): bool => $value !== null && $value !== '');
+
+        // Shape errors surface here; the range is the validator's.
+        (new HttpConfig)->with($overrides, $at);
+
+        return $overrides;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function baseUrl(array $data, string $at): string
+    {
+        return is_string($data['base_url'] ?? null)
+            ? $data['base_url']
+            : throw InvalidDescriptor::because("$at.base_url", 'a string is required: the URL of the Drupal site, e.g. env(\'DRUPAL_BASE_URL\')');
     }
 
     /**
@@ -138,7 +167,6 @@ class DescriptorFactory
             optional: (bool) ($data['optional'] ?? $role === Role::Reference),
             seo: isset($data['seo']) ? $this->seo($this->array($data['seo'], "$at.seo")) : null,
             views: array_map('strval', $this->map($data, 'views')),
-            entity: isset($data['entity']) ? (string) $data['entity'] : null,
             routes: array_map('strval', $this->map($data, 'routes')),
             suggestSubtitle: isset($data['suggest_subtitle']) ? (string) $data['suggest_subtitle'] : null,
             dottedIncludes: $this->dottedIncludes($relations, $this->map($data, 'includes'), $rawTypes, $at),

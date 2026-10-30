@@ -9,7 +9,7 @@ final readonly class Source
 {
     /**
      * @param  list<string>  $flushAlsoSources  Sources whose cache a webhook for this one also flushes.
-     * @param  array<string, mixed>  $overrides  Timeouts and retries (`timeout`, `connect_timeout`, `retries`, `retry_delay_ms`) that differ from the `drupal.*` defaults.
+     * @param  array<string, mixed>  $overrides  The HTTP settings (see HttpConfig::KEYS) this Source sets itself; the others are the shared ones.
      */
     public function __construct(
         public string $name,

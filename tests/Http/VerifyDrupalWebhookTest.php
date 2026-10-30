@@ -15,7 +15,7 @@ class VerifyDrupalWebhookTest extends TestCase
     protected function defineEnvironment($app): void
     {
         // The fixture's default Source signs with SECRET and a 30 second tolerance.
-        $app['config']->set('drupal-backend', require __DIR__.'/../Fixtures/conference.php');
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
     }
 
     protected function defineRoutes($router): void
@@ -95,7 +95,7 @@ class VerifyDrupalWebhookTest extends TestCase
 
     public function test_it_is_inert_without_a_secret(): void
     {
-        config(['drupal-backend.sources.default.webhook.secret' => '']);
+        config(['drupal.sources.default.webhook.secret' => '']);
         $this->app->forgetInstance(Descriptor::class);
 
         $this->call('POST', '/hooks/test/default', [], [], [], $this->serverHeaders($this->signed(secret: '')), '{"event":"update"}')

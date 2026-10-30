@@ -23,7 +23,7 @@ class SearchSeamTest extends DescriptorTestCase
     {
         parent::setUp();
 
-        $this->app['config']->set('drupal-backend', $this->fixture('conference'));
+        $this->app['config']->set('drupal', array_replace($this->app['config']->get('drupal'), $this->fixture('conference')));
     }
 
     public function test_the_native_backend_is_the_default_binding(): void

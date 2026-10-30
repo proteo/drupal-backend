@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
+use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\Related\NativeRelatedStrategy;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -158,7 +159,7 @@ class BackendValidatorTest extends DescriptorTestCase
 
     public function test_an_unknown_descriptor_key_warns_without_failing(): void
     {
-        config(['drupal-backend' => ['search' => ['per_pge' => 5]]]);
+        config(['drupal' => array_replace(config('drupal'), ['search' => ['per_pge' => 5]])]);
 
         $warnings = array_values(array_filter(
             $this->app->make(BackendValidator::class)->validate(),
@@ -380,6 +381,10 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->assertSame('exact counts no, index-only booleans no, fulltext no', $this->find('extensions', 'Capabilities')->found);
         $this->assertSame('0', $this->find('extensions', 'Tagged checks')->found);
         $this->assertNotNull(collect($this->results())->first(fn (CheckResult $r): bool => $r->scope === 'extensions'));
+
+        // No App\Content\Talk exists in the test app, so every type reports the base Entity.
+        $entity = collect($this->results())->first(fn (CheckResult $r): bool => $r->scope === 'talk' && $r->check === 'Entity class');
+        $this->assertSame(Entity::class, $entity?->found);
     }
 
     public function test_a_boolean_without_a_native_path_fails_when_the_backend_cannot_answer_it(): void

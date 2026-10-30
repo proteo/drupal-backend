@@ -3,7 +3,7 @@
 namespace Proteo\DrupalBackend\Descriptor;
 
 /**
- * Every key of the `drupal-backend` config, by path: the one place that says
+ * Every key of the `drupal` config, by path: the one place that says
  * which keys exist. The factory reads its known Source keys from here, the
  * validators warn about keys outside it.
  *
@@ -35,6 +35,14 @@ final class DescriptorSchema
     public const string DESCRIPTOR_SECTION = 'content_types.*';
 
     /**
+     * The top-level settings of `config/drupal.php` that the provider merges as defaults;
+     * everything else in the shipped file is an example that only a published copy has.
+     *
+     * @var list<string>
+     */
+    public const array INFRASTRUCTURE_KEYS = ['connect_timeout', 'timeout', 'retries', 'retry_delay_ms', 'cache', 'related'];
+
+    /**
      * Shipped defaults in `config/drupal.php`, merged by the provider; a project's own file wins.
      *
      * @var list<string>
@@ -64,7 +72,7 @@ final class DescriptorSchema
             'frontend_url' => true,
             'webhook' => ['secret' => true, 'tolerance' => true],
             'flush' => ['also' => ['sources' => true]],
-            // Per-Source HTTP overrides read by DrupalManager.
+            // Per-Source HTTP overrides of the shared settings above.
             'timeout' => true,
             'connect_timeout' => true,
             'retries' => true,
@@ -101,13 +109,18 @@ final class DescriptorSchema
             'optional' => true,
             'seo' => ['title' => true, 'description' => true, 'image' => true, 'author' => true],
             'views' => ['item' => true, 'index' => true],
-            'entity' => true,
             'decorator' => true,
             'routes' => ['*' => true],
             'suggest_subtitle' => true,
         ];
 
         return [
+            'connect_timeout' => true,
+            'timeout' => true,
+            'retries' => true,
+            'retry_delay_ms' => true,
+            'cache' => ['enabled' => true, 'fresh' => true, 'stale' => true, 'negative' => true, 'store' => true],
+            'related' => ['max_requests' => true],
             'schema_version' => true,
             'sources' => ['*' => $source],
             'default_source' => true,
@@ -125,16 +138,6 @@ final class DescriptorSchema
             'webhook' => ['path' => true, 'tolerance' => true],
             'limits' => ['content' => true, 'search_suggest' => true, 'drupal_webhook' => true],
         ];
-    }
-
-    /**
-     * The keys a Source understands itself; anything else is an HTTP override.
-     *
-     * @return list<string>
-     */
-    public static function sourceKeys(): array
-    {
-        return ['base_url', 'jsonapi_path', 'files_path', 'frontend_url', 'webhook', 'flush'];
     }
 
     /**
@@ -157,7 +160,7 @@ final class DescriptorSchema
     }
 
     /**
-     * @param  array<string, mixed>  $config  The `drupal-backend` config.
+     * @param  array<string, mixed>  $config  The `drupal` config.
      * @return list<string> One message per key the schema does not know.
      */
     public static function unknownKeys(array $config): array

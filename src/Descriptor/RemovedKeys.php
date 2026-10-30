@@ -13,7 +13,7 @@ final class RemovedKeys
     public const array ENFORCED = [
         'facet_of', 'count_field', 'any_flag', 'link',
         'search.index', 'search.index_lookup_pages', 'search.match_strategy', 'match_strategy', 'index_bundle', 'index_fields',
-        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related',
+        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity',
     ];
 
     private const string EXTENSION = 'the `proteo/drupal-search-api` package';
@@ -34,11 +34,12 @@ final class RemovedKeys
         'boolean.index' => 'keep `native` only; the index column goes under `filters.<key>.<parameter>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
         'condition.index' => 'drop it; the index column goes under `conditions.<attribute>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
         'index_title_field' => 'rename it `title_attribute`',
+        'entity' => 'drop it: the Entity class is found by name from `entity_type` and `bundle`, e.g. `App\\Content\\Book` for `node/book`',
         'related' => 'drop it and pass `:criteria`, `:types`, `:limit` and `:order` to `<x-drupal::related>`, or build a `RelatedRequest` at the call site',
     ];
 
     /**
-     * @param  array<string, mixed>  $config  The `drupal-backend` config.
+     * @param  array<string, mixed>  $config  The `drupal` config.
      * @param  list<string>|null  $only  Restrict the check to these names.
      * @return list<string> One line per removed key in use, naming its path.
      */
@@ -70,7 +71,7 @@ final class RemovedKeys
                 continue;
             }
 
-            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related'] as $name) {
+            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity'] as $name) {
                 if (array_key_exists($name, $type)) {
                     $report($name, "content_types.$key.$name");
                 }

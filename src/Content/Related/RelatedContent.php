@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Descriptor\RelatedConfig;
 use Proteo\DrupalBackend\Descriptor\RelationKind;
 use Proteo\DrupalBackend\Exceptions\DrupalException;
 use Proteo\DrupalBackend\Exceptions\InvalidRelatedRequest;
@@ -54,7 +55,7 @@ class RelatedContent
             throw new InvalidRelatedRequest("The limit of a related request must be at least 1, [$request->limit] given.");
         }
 
-        $max = (int) config('drupal.related.max_requests', 12);
+        $max = RelatedConfig::from((array) config('drupal.related', []))->maxRequests;
         $count = count($request->types) * count($request->criteria);
 
         if ($count > $max) {

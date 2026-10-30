@@ -15,7 +15,7 @@ class ListingTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
-        $app['config']->set('drupal-backend', require __DIR__.'/../Fixtures/conference.php');
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
     }
 
     public function test_the_package_view_lists_the_items_with_links(): void

@@ -4,11 +4,13 @@ namespace Proteo\DrupalBackend\Tests\Content;
 
 use LogicException;
 use Proteo\DrupalBackend\Content\Entity;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Content\Image;
 use Proteo\DrupalBackend\Content\UnknownAttribute;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
+use Proteo\DrupalBackend\Tests\Fixtures\Entities\Talk;
 
 class EntityTest extends DescriptorTestCase
 {
@@ -160,18 +162,16 @@ class EntityTest extends DescriptorTestCase
         $this->entities->make('talk', 'b1', '/a-talk', ['path' => 'x']);
     }
 
-    public function test_the_factory_uses_the_subclass_named_in_the_descriptor(): void
+    public function test_the_factory_uses_the_subclass_found_by_name(): void
     {
-        $config = $this->fixture('conference');
-        $config['content_types']['talk']['entity'] = TestTalk::class;
-        $entities = new EntityFactory($this->descriptor($config));
+        $entities = new EntityFactory($this->descriptor, new EntityClassResolver('Proteo\DrupalBackend\Tests\Fixtures\Entities'));
 
         $talk = $entities->make('talk', 'b1', '/a-talk', ['title' => 'Tom &amp; Jerry']);
 
-        $this->assertInstanceOf(TestTalk::class, $talk);
+        $this->assertInstanceOf(Talk::class, $talk);
         $this->assertSame('Tom & Jerry', $talk->decodedTitle());
         $this->assertSame('Tom &amp; Jerry', $talk->title);
-        $this->assertNotInstanceOf(TestTalk::class, $this->entities->make('speaker', 'a1', '/speaker/x', ['name' => 'X']));
+        $this->assertNotInstanceOf(Talk::class, $this->entities->make('speaker', 'a1', '/speaker/x', ['name' => 'X']));
     }
 
     public function test_the_factory_rejects_an_unknown_content_type(): void

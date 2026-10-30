@@ -83,7 +83,7 @@ class DescriptorLoaderTest extends DescriptorTestCase
 
     public function test_the_container_builds_the_descriptor_from_config(): void
     {
-        config(['drupal-backend' => $this->fixture('article')]);
+        config(['drupal' => array_replace(config('drupal'), $this->fixture('article'))]);
 
         $descriptor = $this->app->make(Descriptor::class);
 
@@ -93,7 +93,7 @@ class DescriptorLoaderTest extends DescriptorTestCase
 
     public function test_booting_with_a_broken_descriptor_stops_the_app(): void
     {
-        config(['drupal-backend' => $this->broken()]);
+        config(['drupal' => array_replace(config('drupal'), $this->broken())]);
 
         $this->expectException(InvalidDescriptor::class);
 
@@ -102,7 +102,7 @@ class DescriptorLoaderTest extends DescriptorTestCase
 
     public function test_booting_without_content_types_stays_inert(): void
     {
-        config(['drupal-backend.content_types' => []]);
+        config(['drupal.content_types' => []]);
 
         (new DrupalBackendServiceProvider($this->app))->boot();
 

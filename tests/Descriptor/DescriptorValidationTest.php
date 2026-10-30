@@ -5,6 +5,8 @@ namespace Proteo\DrupalBackend\Tests\Descriptor;
 use Illuminate\Support\Arr;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Content\Entity;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
+use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
 use Proteo\DrupalBackend\Search\Capabilities;
 
 class DescriptorValidationTest extends DescriptorTestCase
@@ -212,15 +214,17 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertProblem('seo.image: unknown field or relation [poster]', $config);
     }
 
-    public function test_an_entity_class_must_extend_the_entity_base(): void
+    public function test_an_entity_class_found_by_name_must_extend_the_entity_base(): void
     {
-        $this->assertProblem('entity: [App\\Nope\\Talk] must be a class extending', $this->with($this->fixture('conference'), 'content_types.talk.entity', 'App\\Nope\\Talk'));
-        $this->assertProblem('entity: [stdClass] must be a class extending', $this->with($this->fixture('conference'), 'content_types.talk.entity', \stdClass::class));
-    }
+        $descriptor = $this->descriptor($this->fixture('conference'));
+        $bad = new EntityClassResolver('Proteo\\DrupalBackend\\Tests\\Fixtures\\BadEntities');
+        $good = new EntityClassResolver('Proteo\\DrupalBackend\\Tests\\Fixtures\\Entities');
 
-    public function test_an_entity_subclass_is_accepted(): void
-    {
-        $this->assertSame([], $this->problems($this->with($this->fixture('conference'), 'content_types.talk.entity', Entity::class)));
+        $this->assertContains(
+            'content_types.talk: [Proteo\\DrupalBackend\\Tests\\Fixtures\\BadEntities\\Talk] is found by name for entity type [node] and bundle [talk], so it must extend '.Entity::class.'.',
+            (new DescriptorValidator($bad))->problems($descriptor),
+        );
+        $this->assertSame([], (new DescriptorValidator($good))->problems($descriptor));
     }
 
     public function test_only_a_page_has_routes(): void

@@ -1,40 +1,210 @@
 <?php
 
+/*
+|--------------------------------------------------------------------------
+| Drupal backend
+|--------------------------------------------------------------------------
+|
+| The one configuration file of proteo/drupal-backend: how to talk to Drupal
+| (top of the file) and which Drupal content the site serves (from
+| `schema_version` down). Declare values raw, e.g. `env('DRUPAL_BASE_URL')`:
+| the package trims, casts, defaults and validates them where it uses them.
+|
+| The sources and content types below are a starting point built around a
+| small bookstore: books, their authors and their categories. Replace them
+| with your own. With no content types the package stays inert.
+|
+| The package merges only the settings above `schema_version` into your copy
+| of this file, so a project that publishes it replaces whole sections.
+*/
+
 return [
 
     /*
     |--------------------------------------------------------------------------
-    | Drupal backend
+    | Requests and cache
     |--------------------------------------------------------------------------
     |
-    | Shared settings for talking to the Drupal JSON:API. The backends themselves are
-    | the sources in config/drupal-backend.php.
+    | Shared settings for talking to the Drupal JSON:API. A source can override
+    | the four request settings under its own key.
     */
 
     // Seconds to wait for a connection and for the whole request.
-    'connect_timeout' => (int) env('DRUPAL_CONNECT_TIMEOUT', 3),
-    'timeout' => (int) env('DRUPAL_TIMEOUT', 10),
+    'connect_timeout' => env('DRUPAL_CONNECT_TIMEOUT', 3),
+    'timeout' => env('DRUPAL_TIMEOUT', 10),
 
     // Extra attempts for GET requests after a connection error or 5xx, and the pause between them.
-    'retries' => (int) env('DRUPAL_RETRIES', 2),
-    'retry_delay_ms' => (int) env('DRUPAL_RETRY_DELAY_MS', 200),
+    'retries' => env('DRUPAL_RETRIES', 2),
+    'retry_delay_ms' => env('DRUPAL_RETRY_DELAY_MS', 200),
 
     // Content cache. Set DRUPAL_CACHE_ENABLED=false in local development to always see current backend content.
     'cache' => [
-        'enabled' => (bool) env('DRUPAL_CACHE_ENABLED', true),
+        'enabled' => env('DRUPAL_CACHE_ENABLED', true),
         // Seconds an entry is served without revalidation.
-        'fresh' => (int) env('DRUPAL_CACHE_FRESH', 300),
+        'fresh' => env('DRUPAL_CACHE_FRESH', 300),
         // Seconds past the fresh window that a stale copy is still served (also when Drupal is failing).
-        'stale' => (int) env('DRUPAL_CACHE_STALE', 86400),
+        'stale' => env('DRUPAL_CACHE_STALE', 86400),
         // Seconds an unknown alias is remembered as not found.
-        'negative' => (int) env('DRUPAL_CACHE_NEGATIVE', 60),
+        'negative' => env('DRUPAL_CACHE_NEGATIVE', 60),
         // Dedicated cache store; null uses the default one.
         'store' => env('DRUPAL_CACHE_STORE'),
     ],
 
     // Related content sends one request per target type and criterion; a request over this many is a configuration error.
     'related' => [
-        'max_requests' => (int) env('DRUPAL_RELATED_MAX_REQUESTS', 12),
+        'max_requests' => env('DRUPAL_RELATED_MAX_REQUESTS', 12),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Descriptor
+    |--------------------------------------------------------------------------
+    |
+    | The Drupal content this site serves. See the package CONTEXT.md for the
+    | vocabulary.
+    */
+
+    // Bumped when the descriptor format changes incompatibly; boot fails on a mismatch.
+    'schema_version' => 3,
+
+    // name => one Drupal backend. Every content type belongs to exactly one.
+    'sources' => [
+        'default' => [
+            'base_url' => env('DRUPAL_BASE_URL'),
+            'jsonapi_path' => env('DRUPAL_JSONAPI_PATH', '/jsonapi'),
+            'files_path' => env('DRUPAL_FILES_PATH'),
+            // Where this source's items are served when it is not this site (a Reference content type).
+            'frontend_url' => env('DRUPAL_FRONTEND_URL'),
+            // `tolerance` overrides `webhook.tolerance` below for this source; null keeps it.
+            'webhook' => ['secret' => env('WEBHOOK_SECRET'), 'tolerance' => null],
+            // Names of other sources whose cache a change signalled for this one also clears.
+            'flush' => ['also' => ['sources' => []]],
+            // Any of 'connect_timeout', 'timeout', 'retries' and 'retry_delay_ms' set here
+            // overrides the shared value above for this source only.
+        ],
+    ],
+
+    // Defaults to the source named "default", else the first one.
+    'default_source' => null,
+
+    // key => content type: one Drupal (entity type, bundle) pair.
+    // The Entity class is looked up by name: App\Content\Book for node/book, and
+    // App\Content\Node\Book first if that exists. With neither, the base Entity is used.
+    'content_types' => [
+
+        'book' => [
+            'entity_type' => 'node',
+            'bundle' => 'book',
+            'url_prefix' => 'book',
+            'alias_prefix' => '',
+            'listing_path' => '/books',
+            'per_page' => 15,
+            'default_sort' => '-created',
+            // The relations loaded with the item page and with each listing row.
+            'includes' => [
+                'item' => ['authors', 'categories'],
+                'listing' => ['authors', 'categories'],
+            ],
+            // frontend name => Drupal field.
+            'fields' => [
+                'title' => ['source' => 'title', 'required' => true],
+                'date' => ['source' => 'created', 'type' => 'date'],
+                'teaser' => ['source' => 'short_description', 'type' => 'html'],
+                'content' => ['source' => 'description', 'type' => 'html'],
+            ],
+            // A book points at other content types with relations: `to` names the content type,
+            // `via` the Drupal relationship field that holds the reference.
+            'relations' => [
+                'authors' => ['to' => 'author', 'via' => 'author', 'many' => true],
+                'categories' => ['to' => 'category', 'via' => 'category', 'many' => true],
+            ],
+            'filters' => [
+                'category' => ['type' => 'equals', 'relation' => 'categories', 'native_path' => 'category.id'],
+                'author' => ['type' => 'equals', 'relation' => 'authors', 'native_path' => 'author.id'],
+                'year' => ['type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021, 'label' => 'Year of publication'],
+            ],
+            'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
+            // A word in the title counts most; related names score once per book that matched through them.
+            'suggest_subtitle' => 'authors',
+            'term_fields' => ['title' => 5, 'description.value' => 1],
+            'related_term_fields' => ['author.title' => 3, 'category.name' => 2],
+        ],
+
+        // Referenced by the book's `authors` relation; a content type of its own so it has pages too.
+        'author' => [
+            'entity_type' => 'node',
+            'bundle' => 'author',
+            'listing_path' => '/authors',
+            'per_page' => 20,
+            'default_sort' => 'title',
+            // Hides authors without books from lists, search and suggestions (not from their own page).
+            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
+            'title_attribute' => 'title',
+            'fields' => [
+                'name' => ['source' => 'title', 'required' => true],
+                'bio' => ['source' => 'bio', 'type' => 'html'],
+                'book_count' => ['source' => 'book_count', 'type' => 'integer'],
+            ],
+        ],
+
+        // A vocabulary is a taxonomy_term bundle, referenced by the book's `categories` relation.
+        'category' => [
+            'entity_type' => 'taxonomy_term',
+            'bundle' => 'category',
+            'searchable' => true,
+            'native_collection' => 'category',
+            'listing_path' => '/categories',
+            'per_page' => 20,
+            'default_sort' => 'name',
+            'title_attribute' => 'name',
+            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
+            'fields' => [
+                'name' => ['source' => 'name', 'required' => true],
+                'book_count' => ['source' => 'book_count', 'type' => 'integer'],
+            ],
+        ],
+
+    ],
+
+    'search' => [
+        'enabled' => true,
+        // The tabs of the search page, in order; the first is the default.
+        'tabs' => ['book', 'author', 'category'],
+        'per_page' => 18,
+        // Matches a native collection request returns at most.
+        'native_limit' => 50,
+        // Seconds a search result is served without refetching. No stale window; 0 disables search caching.
+        'cache' => env('DRUPAL_CACHE_SEARCH', 60),
+        // The quotas keep a type with many matches from crowding out the rest.
+        'suggestions' => ['limit' => 10, 'quotas' => ['book' => 5, 'author' => 2, 'category' => 1]],
+        // What a typed term may look like before it is searched.
+        'term' => ['min' => 2, 'max' => 100, 'max_words' => 10],
+    ],
+
+    // The item and listing pages of the content types above. With `auto` on, the package registers them
+    // all itself. Turn it off to register them where you want, in routes/web.php:
+    //   Route::drupalContent('book', 'author', 'category');
+    // The search and webhook routes are always registered. The other keys apply to both ways.
+    'routes' => [
+        'auto' => true,
+        'prefix' => '',
+        'middleware' => ['web'],
+        // What an alias segment may look like.
+        'alias_pattern' => '[a-z0-9-]{1,128}',
+    ],
+
+    // Where Drupal signals a change, so the cache for that source is flushed.
+    'webhook' => [
+        'path' => '/hooks/drupal',
+        // Seconds a signed timestamp stays valid; a source may override it.
+        'tolerance' => env('WEBHOOK_TOLERANCE', 30),
+    ],
+
+    // Requests per minute and client.
+    'limits' => [
+        'content' => env('CONTENT_RATE_LIMIT', 120),
+        'search_suggest' => 60,
+        'drupal_webhook' => 60,
     ],
 
 ];

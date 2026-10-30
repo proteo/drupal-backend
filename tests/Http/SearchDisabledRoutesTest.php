@@ -9,7 +9,7 @@ class SearchDisabledRoutesTest extends TestCase
 {
     protected function defineEnvironment($app): void
     {
-        $app['config']->set('drupal-backend', require __DIR__.'/../Fixtures/article.php');
+        $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/article.php'));
     }
 
     public function test_no_suggestion_route_without_search(): void

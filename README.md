@@ -31,13 +31,15 @@ composer require proteo/drupal-backend
 composer require proteo/drupal-backend-docs
 ```
 
-The service provider is registered through Laravel package auto-discovery. Publish the config, then declare your Drupal sources and content types in `config/drupal-backend.php` (the descriptor):
+The service provider is registered through Laravel package auto-discovery. Publish the config, then declare your Drupal sources and content types in `config/drupal.php`. That one file holds both the request and cache settings and the descriptor:
 
 ```bash
 php artisan vendor:publish --tag=drupal-backend-config
 ```
 
-With no content types declared, the package stays inert.
+The published file is a starting point (a small bookstore); replace its sources and content types with your own. The package merges only the request and cache settings as defaults, so a project that does not publish the file still gets them. With no content types declared, the package stays inert.
+
+A content type's Entity class is found by name from its entity type and bundle (`App\Content\Node\Book`, then `App\Content\Book`), falling back to the base `Entity`. See `drupal:validate` for the class each type resolved to.
 
 ## Main features
 

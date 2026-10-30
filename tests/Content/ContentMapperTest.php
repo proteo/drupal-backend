@@ -5,10 +5,12 @@ namespace Proteo\DrupalBackend\Tests\Content;
 use Illuminate\Support\Facades\Log;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Content\Image;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
+use Proteo\DrupalBackend\Tests\Fixtures\Entities\Talk;
 
 class ContentMapperTest extends DescriptorTestCase
 {
@@ -274,12 +276,12 @@ class ContentMapperTest extends DescriptorTestCase
         $this->assertSame([], $entity->speakers[0]->talks);
     }
 
-    public function test_the_project_subclass_named_in_the_descriptor_is_built(): void
+    public function test_the_project_subclass_found_by_name_is_built(): void
     {
-        $config = $this->fixture('conference');
-        $config['content_types']['talk']['entity'] = TestTalk::class;
+        $descriptor = $this->descriptor($this->fixture('conference'));
+        $mapper = new ContentMapper($descriptor, new EntityFactory($descriptor, new EntityClassResolver('Proteo\DrupalBackend\Tests\Fixtures\Entities')), 'https://app.test');
         $talk = $this->talk();
 
-        $this->assertInstanceOf(TestTalk::class, $this->mapper($config)->map('talk', $talk, $this->document($talk)));
+        $this->assertInstanceOf(Talk::class, $mapper->map('talk', $talk, $this->document($talk)));
     }
 }

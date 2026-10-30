@@ -30,6 +30,7 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Relation**: a single or many link from one content type to another, loaded through an include path. Media chains end in an **Image field**.
 - **Filter** / **Sort**: frontend capabilities of a content type, declared against paths of the native collection (equals, year range, boolean).
 - **Entity**: the immutable object a view receives for one content item. Fields are read by their frontend names (an unknown name is an error, never empty); every Entity also has an id, a type, a path, a URL and any Extra a Decorator added. A project may supply its own subclass per content type to add presentation helpers.
+- **Entity class resolution**: how a content type gets its Entity class, from its entity type and bundle alone, by name. The project's `Content` namespace is searched for the entity type's namespace first (`Paragraph\Page`), then for the bundle's class directly (`Page`); with neither, the base Entity is used. Nothing in the descriptor names the class.
 - **URL prefix**: the path segment the frontend serves a content type under.
 - **Alias prefix**: what is prepended to an alias before Drupal resolves it; may be empty. Independent of the URL prefix.
 
@@ -41,4 +42,4 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 
 Messages shown to visitors are always generic; upstream detail goes to logs only.
 
-Descriptor values are declared raw and normalised where they are used (`DescriptorFactory`): trimming, casting and defaults never belong in the project's `config/drupal-backend.php`.
+Descriptor values are declared raw and normalised where they are used (`DescriptorFactory`): trimming, casting and defaults never belong in the project's `config/drupal.php`.

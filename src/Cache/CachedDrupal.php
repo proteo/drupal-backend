@@ -10,6 +10,7 @@ use Proteo\DrupalBackend\Client\CollectionRequest;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\DrupalResponse;
 use Proteo\DrupalBackend\Client\ResolvedPath;
+use Proteo\DrupalBackend\Descriptor\CacheConfig;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Psr\SimpleCache\InvalidArgumentException;
 
@@ -136,7 +137,7 @@ final class CachedDrupal
             });
         } catch (DrupalNotFound $e) {
             // Only definite misses are remembered; unavailable and bad responses propagate uncached.
-            $this->store()->put($negativeKey, true, (int) config('drupal.cache.negative'));
+            $this->store()->put($negativeKey, true, $this->settings()->negative);
 
             throw $e;
         }
@@ -175,7 +176,7 @@ final class CachedDrupal
 
         return $this->store()->flexible(
             $this->key($parts),
-            [(int) config('drupal.cache.fresh'), (int) config('drupal.cache.fresh') + (int) config('drupal.cache.stale')],
+            [$this->settings()->fresh, $this->settings()->fresh + $this->settings()->stale],
             $load,
         );
     }
@@ -193,13 +194,18 @@ final class CachedDrupal
         return 'drupal:'.$this->source.':'.$generation.':'.sha1(json_encode($parts, JSON_THROW_ON_ERROR));
     }
 
+    private function settings(): CacheConfig
+    {
+        return CacheConfig::from((array) config('drupal.cache', []));
+    }
+
     private function enabled(): bool
     {
-        return (bool) config('drupal.cache.enabled');
+        return $this->settings()->enabled;
     }
 
     private function store(): Repository
     {
-        return Cache::store(config('drupal.cache.store'));
+        return Cache::store($this->settings()->store);
     }
 }

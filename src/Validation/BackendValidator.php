@@ -7,6 +7,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
+use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -119,11 +120,18 @@ class BackendValidator
         // The boot check cannot ask the backend, so the rules that depend on it run here.
         $problems = array_map(
             fn (string $problem): CheckResult => new CheckResult(CheckStatus::Fail, 'extensions', 'Descriptor', 'fits the bound search backend', $problem, 'Declare the native path, or install a search backend that answers it.'),
-            (new DescriptorValidator)->problems($this->descriptor, $capabilities),
+            (new DescriptorValidator($this->container->make(EntityClassResolver::class)))->problems($this->descriptor, $capabilities),
+        );
+
+        $classes = $this->container->make(EntityClassResolver::class);
+        $entities = array_map(
+            fn (ContentType $type): CheckResult => new CheckResult(CheckStatus::Pass, $type->key, 'Entity class', 'found by name from entity type and bundle', $classes->for($type)),
+            array_values($this->descriptor->contentTypes),
         );
 
         return [
             ...$problems,
+            ...$entities,
             new CheckResult(CheckStatus::Pass, 'extensions', 'Search backend', 'a bound SearchBackend', $this->container->make(SearchBackend::class)::class),
             new CheckResult(CheckStatus::Pass, 'extensions', 'Related strategy', 'a bound RelatedStrategy', $this->container->make(RelatedStrategy::class)::class),
             new CheckResult(CheckStatus::Pass, 'extensions', 'Capabilities', 'what the backend declares', sprintf('exact counts %s, index-only booleans %s, fulltext %s', $flag($capabilities->exactCounts), $flag($capabilities->indexOnlyBooleans), $flag($capabilities->fulltext))),
@@ -234,7 +242,7 @@ class BackendValidator
                 $problem,
                 'Fix the spelling or remove the key; the package ignores it.',
             ),
-            DescriptorSchema::unknownKeys((array) config('drupal-backend')),
+            DescriptorSchema::unknownKeys((array) config('drupal')),
         );
     }
 
@@ -256,7 +264,8 @@ class BackendValidator
         $url = $source->baseUrl.$source->jsonapiPath;
 
         try {
-            $response = Http::timeout(10)->connectTimeout(3)->get($url);
+            $http = $this->descriptor->http->with($source->overrides, "sources.$source->name");
+            $response = Http::timeout($http->timeout)->connectTimeout($http->connectTimeout)->get($url);
         } catch (ConnectionException $e) {
             return [new CheckResult(CheckStatus::Fail, $scope, 'JSON:API root', "$url answers", 'connection failed', 'Check `base_url` and `jsonapi_path` of the Source; contract section "Sources".')];
         }
