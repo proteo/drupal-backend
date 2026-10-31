@@ -194,6 +194,10 @@ return [
             ],
             // Hides authors without books from lists, search and suggestions (not from their own page).
             'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
+            // The Drupal attribute holding an item's display name (`title` on nodes, `name` on terms), not a frontend
+            // field name. Search uses it for suggestions, the "Title" order and the choices of an `equals` filter
+            // pointing at this type, where it is required. Without it, `search.sorts.title` and then the first
+            // `search.term_fields` path stand in.
             'title_attribute' => 'title',
         ],
 
