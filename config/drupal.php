@@ -50,7 +50,8 @@ return [
         'store' => env('DRUPAL_CACHE_STORE'),
     ],
 
-    // Related content sends one request per target type and criterion; a request over this many is a configuration error.
+    // Related content sends one request per target type and criterion; a request over this many
+    // is a configuration error.
     'related' => [
         'max_requests' => env('DRUPAL_RELATED_MAX_REQUESTS', 12),
     ],
@@ -90,19 +91,27 @@ return [
     // Defaults to the source named "default", else the first one.
     'default_source' => null,
 
-    // key => content type: one Drupal (entity type, bundle) pair.
-    // The Entity class is looked up by name: App\Content\Book for node/book, and
     // App\Content\Node\Book first if that exists. With neither, the base Entity is used.
     'content_types' => [
 
+        // A dummy book content type. It describes the correct structure for a main content type with relations to
+        // other content types. Use it as a starting point to create yours.
+        // - key => content type, as you want Laravel to handle it. It represents one Drupal (entity type, bundle) pair.
+        // - Using the `book` example, an Entity class is looked using the name: App\Content\Book for node/book.
         'book' => [
+            // Drupal entity and bundle.
             'entity_type' => 'node',
             'bundle' => 'book',
-            'url_prefix' => 'book',
-            // Path of this type's JSON:API resource under `jsonapi_path`, used for every listing, search and item
-            // request. This is the default, {entity_type}/{bundle}; change it only if Drupal moves the resource,
-            // i.e. with the "JSON:API Extras" module.
+            // JSON:API resource path under `jsonapi_path`, used for every Drupal request. Defaults to
+            // {entity_type}/{bundle}; change it only if Drupal moves the resource (e.g. "JSON:API Extras").
             'collection_path' => 'node/book',
+            // This site's side: items are served at /{url_prefix}/{alias}. Defaults to the content type key.
+            'url_prefix' => 'book',
+            // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
+            // Defaults to the content type key; '' as here means /book/dune resolves the Drupal alias /dune.
+            // IMPORTANT NOTE: if `url_prefix` is left empty, it registers a catch-all /{alias} route that shadows
+            // every route registered after it. In such case, move the whole content type's entry to the end to prevent
+            // other URLs to fail with 404.
             'alias_prefix' => '',
             'listing_path' => '/books',
             'per_page' => 15,
@@ -114,25 +123,34 @@ return [
             ],
             // frontend name => Drupal field.
             'fields' => [
-                'title' => ['source' => 'title', 'required' => true],
+                'title' => ['source' => 'field_title', 'required' => true],
                 'date' => ['source' => 'created', 'type' => 'date'],
-                'teaser' => ['source' => 'short_description', 'type' => 'html'],
-                'content' => ['source' => 'description', 'type' => 'html'],
+                'teaser' => ['source' => 'field_short_description', 'type' => 'html'],
+                'content' => ['source' => 'field_body', 'type' => 'html'],
             ],
             // A book points at other content types with relations: `to` names the content type,
             // `via` the Drupal relationship field that holds the reference.
             'relations' => [
-                'authors' => ['to' => 'author', 'via' => 'author', 'many' => true],
-                'categories' => ['to' => 'category', 'via' => 'category', 'many' => true],
+                'authors' => ['to' => 'author', 'via' => 'field_author', 'many' => true],
+                'categories' => ['to' => 'category', 'via' => 'field_category', 'many' => true],
+                'cover_image' => ['type' => 'image', 'via' => 'field_cover', 'image_field' => 'field_media_image'],
             ],
             'filters' => [
-                'category' => ['type' => 'equals', 'relation' => 'categories', 'native_path' => 'category.id'],
-                'author' => ['type' => 'equals', 'relation' => 'authors', 'native_path' => 'author.id'],
-                'year' => ['type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021, 'label' => 'Year of publication'],
+                'category' => [
+                    'type' => 'equals', 'relation' => 'categories', 'native_path' => 'field_category.id',
+                ],
+                'author' => [
+                    'type' => 'equals', 'relation' => 'authors', 'native_path' => 'field_author.id',
+                ],
+                'year' => [
+                    'type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021,
+                    'label' => 'Year of publication',
+                ],
             ],
             'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
-            // A word in the title counts most; related names score once per book that matched through them.
             'suggest_subtitle' => 'authors',
+            // Search weighting algorithm. A word in the title counts the most; related names score once per each item
+            // that matched through them.
             'term_fields' => ['title' => 5, 'description.value' => 1],
             'related_term_fields' => ['author.title' => 3, 'category.name' => 2],
         ],
@@ -151,6 +169,8 @@ return [
             'fields' => [
                 'name' => ['source' => 'title', 'required' => true],
                 'bio' => ['source' => 'bio', 'type' => 'html'],
+                // Example of a computed field that counts the number of books assigned to this author on the Drupal
+                // side, and arrives in the JSON:API resource payload.
                 'book_count' => ['source' => 'book_count', 'type' => 'integer'],
             ],
         ],
@@ -168,10 +188,10 @@ return [
             'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
                 'name' => ['source' => 'name', 'required' => true],
+                'description' => ['source' => 'description', 'type' => 'html'],
                 'book_count' => ['source' => 'book_count', 'type' => 'integer'],
             ],
         ],
-
     ],
 
     'search' => [
@@ -200,7 +220,7 @@ return [
         // Regular expression the {alias} segment of every item URL (/{url_prefix}/{alias}) must match, for all
         // content types. A URL that doesn't match is a 404 before any request to Drupal. Don't add ^ or $, and
         // don't allow "/" so an alias stays one segment. Loosen it only if your Drupal aliases use other
-        // characters, e.g. '[A-Za-z0-9._-]{1,128}'. Listing, page and search routes are not affected.
+        // characters, e.g. '[A-Za-z0-9._-\/]{1,128}'. Listing, page and search routes are not affected.
         'alias_pattern' => '[a-z0-9-]{1,128}',
     ],
 
