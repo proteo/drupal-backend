@@ -171,7 +171,7 @@ class SearchFetcherTest extends DescriptorTestCase
             'entity_type' => 'node',
             'bundle' => 'journal',
             'fields' => ['title' => ['source' => 'title', 'required' => true]],
-            'filters' => ['peer' => ['type' => 'boolean', 'fields' => ['peer' => ['native' => 'peer_reviewed']]]],
+            'search' => ['filters' => ['peer' => ['type' => 'boolean', 'fields' => ['peer' => ['native' => 'peer_reviewed']]]]],
         ];
         $config['search']['tabs'] = ['talk', 'journal', 'topic'];
 
@@ -215,7 +215,7 @@ class SearchFetcherTest extends DescriptorTestCase
     public function test_a_boolean_filter_with_native_paths_matches_in_an_or_group(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields'] = [
+        $config['content_types']['talk']['search']['filters']['materials']['fields'] = [
             'slides' => ['native' => 'links_sa'],
             'recording' => ['native' => 'recording_native'],
         ];
@@ -261,7 +261,7 @@ class SearchFetcherTest extends DescriptorTestCase
     public function test_match_all_requires_every_checked_field(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['match'] = 'all';
+        $config['content_types']['talk']['search']['filters']['materials']['match'] = 'all';
         $fetcher = $this->fetcher($config);
         $this->fakeByResource([]);
 
@@ -276,7 +276,7 @@ class SearchFetcherTest extends DescriptorTestCase
     public function test_a_present_boolean_filters_on_a_value_instead_of_one(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields'] = [
+        $config['content_types']['talk']['search']['filters']['materials']['fields'] = [
             'slides' => ['native' => 'slides_resources', 'present' => true],
             'recording' => ['native' => 'has_recording'],
         ];
@@ -292,7 +292,7 @@ class SearchFetcherTest extends DescriptorTestCase
     public function test_a_present_boolean_joins_an_or_group_with_its_equality_siblings(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields'] = [
+        $config['content_types']['talk']['search']['filters']['materials']['fields'] = [
             'slides' => ['native' => 'slides_resources', 'present' => true],
             'recording' => ['native' => 'has_recording'],
         ];
@@ -321,7 +321,7 @@ class SearchFetcherTest extends DescriptorTestCase
     public function test_a_boolean_without_a_native_path_adds_no_native_filter(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields']['recording'] = [];
+        $config['content_types']['talk']['search']['filters']['materials']['fields']['recording'] = [];
         $fetcher = $this->fetcher($config);
         $this->fakeByResource([]);
 

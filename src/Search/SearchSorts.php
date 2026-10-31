@@ -7,7 +7,7 @@ use Proteo\DrupalBackend\Descriptor\Descriptor;
 
 /**
  * The orders offered per tab. `relevance` (only with a term) and `title` exist
- * everywhere; the rest are the type's own declared `sorts`. The backend
+ * everywhere; the rest are the type's own declared `search.sorts`. The backend
  * silently ignores unknown sort fields, so the names are validated here.
  */
 final readonly class SearchSorts

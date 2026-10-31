@@ -22,8 +22,8 @@ class DescriptorSchemaTest extends TestCase
         $config['search']['term']['mn'] = 2;
 
         $this->assertSame([
-            'content_types.talk.listing: unknown key.',
-            'content_types.talk.per_pge: unknown key; did you mean [per_page]?',
+            'content_types.talk.listing.per_pge: unknown key; did you mean [per_page]?',
+            'content_types.talk.per_pge: unknown key.',
             'search.term.mn: unknown key; did you mean [min]?',
         ], DescriptorSchema::unknownKeys($config));
     }
@@ -51,9 +51,12 @@ class DescriptorSchemaTest extends TestCase
         $this->assertContains('term.min', $sections['search']);
         $this->assertContains('cache_flush_webhook.secret', $sections['sources.*']);
         $this->assertContains('fields', $sections['content_types.*']);
-        $this->assertContains('per_page', $sections['content_types.*']);
+        $this->assertContains('listing', $sections['content_types.*']);
+        $this->assertContains('per_page', $sections['content_types.*.listing']);
+        $this->assertContains('term_fields', $sections['content_types.*.search']);
+        $this->assertNotContains('per_page', $sections['content_types.*']);
         $this->assertContains('sources', $sections['']);
-        $this->assertContains('type', $sections['content_types.*.filters.*']);
+        $this->assertContains('type', $sections['content_types.*.search.filters.*']);
         $this->assertNotContains('native_limit', $sections['content_types.*']);
     }
 }

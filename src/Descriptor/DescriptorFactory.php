@@ -117,7 +117,9 @@ class DescriptorFactory
             ? $this->enum(Role::class, $data['role'], "$at.role")
             : ($entityType === 'node' ? Role::Primary : Role::Facet);
         $bundle = isset($data['bundle']) ? $this->string($data, 'bundle', $at) : $entityType;
-        $searchable = (bool) ($data['searchable'] ?? $role === Role::Primary);
+        $listing = $this->map($data, 'listing');
+        $search = $this->map($data, 'search');
+        $searchable = (bool) ($search['enabled'] ?? $role === Role::Primary);
 
         $fields = [];
         foreach ($this->map($data, 'fields') as $name => $field) {
@@ -130,8 +132,8 @@ class DescriptorFactory
         }
 
         $filters = [];
-        foreach ($this->map($data, 'filters') as $name => $filter) {
-            $filters[(string) $name] = $this->filter((string) $name, $this->array($filter, "$at.filters.$name"), "$at.filters.$name");
+        foreach ($this->map($search, 'filters') as $name => $filter) {
+            $filters[(string) $name] = $this->filter((string) $name, $this->array($filter, "$at.search.filters.$name"), "$at.search.filters.$name");
         }
 
         $conditions = [];
@@ -151,41 +153,41 @@ class DescriptorFactory
                 : $entityType.'/'.$bundle,
             urlPrefix: trim((string) ($data['url_prefix'] ?? $key), '/'),
             aliasPrefix: trim((string) ($data['alias_prefix'] ?? $key), '/'),
-            listingPath: isset($data['listing_path']) ? '/'.trim((string) $data['listing_path'], '/') : null,
+            listingPath: isset($listing['path']) ? '/'.trim((string) $listing['path'], '/') : null,
             fields: $fields,
             relations: $relations,
             includes: array_map(fn (mixed $names): array => array_values(array_map('strval', (array) $names)), $this->map($data, 'includes')),
             filters: $filters,
-            sorts: array_map('strval', $this->map($data, 'sorts')),
+            sorts: array_map('strval', $this->map($search, 'sorts')),
             searchable: $searchable,
             conditions: $conditions,
             titleAttribute: isset($data['title_attribute']) ? (string) $data['title_attribute'] : null,
-            defaultSort: isset($data['default_sort']) ? (string) $data['default_sort'] : null,
-            perPage: isset($data['per_page']) ? (int) $data['per_page'] : null,
-            termFields: array_key_exists('term_fields', $data)
-                ? array_map('intval', $this->map($data, 'term_fields'))
+            defaultSort: isset($listing['default_sort']) ? (string) $listing['default_sort'] : null,
+            perPage: isset($listing['per_page']) ? (int) $listing['per_page'] : null,
+            termFields: array_key_exists('term_fields', $search)
+                ? array_map('intval', $this->map($search, 'term_fields'))
                 : ($searchable ? [$this->defaultTitleAttribute($data, $entityType) => 1] : []),
-            relatedTermFields: array_map('intval', $this->map($data, 'related_term_fields')),
+            relatedTermFields: array_map('intval', $this->map($search, 'related_term_fields')),
             referencedBy: array_map('strval', $this->map($data, 'referenced_by')),
             optional: (bool) ($data['optional'] ?? $role === Role::Reference),
             seo: isset($data['seo']) ? $this->seo($this->array($data['seo'], "$at.seo")) : null,
             views: array_map('strval', $this->map($data, 'views')),
             routes: array_map('strval', $this->map($data, 'routes')),
-            suggestSubtitle: isset($data['suggest_subtitle']) ? (string) $data['suggest_subtitle'] : null,
+            suggestSubtitle: isset($search['suggest_subtitle']) ? (string) $search['suggest_subtitle'] : null,
             dottedIncludes: $this->dottedIncludes($relations, $this->map($data, 'includes'), $rawTypes, $at),
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
-            served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['url_prefix']) || isset($data['listing_path'])),
+            served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['url_prefix']) || isset($listing['path'])),
         );
     }
 
     /**
-     * What a searchable type matches a typed term against when it names no `term_fields`.
+     * What a searchable type matches a typed term against when it names no `search.term_fields`.
      *
      * @param  array<string, mixed>  $data
      */
     private function defaultTitleAttribute(array $data, string $entityType): string
     {
-        return (string) ($data['title_attribute'] ?? $this->map($data, 'sorts')['title'] ?? ($entityType === 'node' ? 'title' : 'name'));
+        return (string) ($data['title_attribute'] ?? $this->map($this->map($data, 'search'), 'sorts')['title'] ?? ($entityType === 'node' ? 'title' : 'name'));
     }
 
     /**

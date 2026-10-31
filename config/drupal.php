@@ -113,20 +113,19 @@ return [
             // every route registered after it. In such case, move the whole content type's entry to the end to prevent
             // other URLs to fail with 404.
             'alias_prefix' => '',
-            'listing_path' => '/books',
-            'per_page' => 15,
-            'default_sort' => '-created',
-            // The relations loaded with the item page and with each listing row.
-            'includes' => [
-                'item' => ['authors', 'categories'],
-                'listing' => ['authors', 'categories'],
-            ],
             // frontend name => Drupal field.
             'fields' => [
                 'title' => ['source' => 'field_title', 'required' => true],
                 'date' => ['source' => 'created', 'type' => 'date'],
                 'teaser' => ['source' => 'field_short_description', 'type' => 'html'],
                 'content' => ['source' => 'field_body', 'type' => 'html'],
+            ],
+            // Data described in the `includes` JSON:API resource response that must fetched along.
+            'includes' => [
+                // Includes to be loaded when displaying the item's page.
+                'item' => ['authors', 'categories'],
+                // Includes to be loaded for each listing row.
+                'listing' => ['authors', 'categories'],
             ],
             // A book points at other content types with relations: `to` names the content type,
             // `via` the Drupal relationship field that holds the reference.
@@ -135,31 +134,45 @@ return [
                 'categories' => ['to' => 'category', 'via' => 'field_category', 'many' => true],
                 'cover_image' => ['type' => 'image', 'via' => 'field_cover', 'image_field' => 'field_media_image'],
             ],
-            'filters' => [
-                'category' => [
-                    'type' => 'equals', 'relation' => 'categories', 'native_path' => 'field_category.id',
-                ],
-                'author' => [
-                    'type' => 'equals', 'relation' => 'authors', 'native_path' => 'field_author.id',
-                ],
-                'year' => [
-                    'type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021,
-                    'label' => 'Year of publication',
-                ],
+            // The listing page: its URL, how many items per page and their order (a JSON:API sort, `-` descending).
+            'listing' => [
+                'path' => '/books',
+                'per_page' => 15,
+                'default_sort' => '-created',
             ],
-            'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
-            'suggest_subtitle' => 'authors',
-            // Search relevance, as Drupal attribute path => weight. Used only when `search.enabled` is on and
-            // the type is searchable; Drupal must allow `CONTAINS` filtering on every path listed here.
-            // - `term_fields`: this item's own attributes. Each typed word found in one adds that field's weight,
-            //   so a word in the title outranks one in the description. Defaults to the title attribute with weight 1.
-            // - `related_term_fields`: `{via}.{attribute}` paths through a relation. Each one is an extra request
-            //   to Drupal, and its weight is added once to every item it matched, e.g. a book whose author's name
-            //   matches. Defaults to none.
-            // Run `php artisan drupal:contract` to list the filters Drupal must allow, and `drupal:validate` to
-            // check them against a live backend.
-            'term_fields' => ['field_title' => 5, 'field_short_description.value' => 1],
-            'related_term_fields' => ['field_author.title' => 3, 'field_category.name' => 2],
+            // How this type behaves as a tab of the search page. Nodes are searchable by default, unless `enabled` is
+            // explicitely set to false; any other entity type is searchable only when it is explicitely set to true.
+            'search' => [
+                // 'enabled' => false,
+                // URL parameter => filter offered on this type's tab.
+                'filters' => [
+                    'category' => [
+                        'type' => 'equals', 'relation' => 'categories', 'native_path' => 'field_category.id',
+                    ],
+                    'author' => [
+                        'type' => 'equals', 'relation' => 'authors', 'native_path' => 'field_author.id',
+                    ],
+                    'year' => [
+                        'type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021,
+                        'label' => 'Year of publication',
+                    ],
+                ],
+                // Orders offered beside relevance: name => JSON:API sort.
+                'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
+                // The relation whose first entry's name is shown beside a search suggestion.
+                'suggest_subtitle' => 'authors',
+                // Relevance, as Drupal attribute path => weight. Used only while the top-level `search.enabled` is
+                // on; Drupal must allow `CONTAINS` filtering on every path listed here.
+                // - `term_fields`: this item's own attributes. Each typed word found in one adds that field's weight,
+                //   so a word in the title outranks one in the description. Defaults to the title attribute with weight 1.
+                // - `related_term_fields`: `{via}.{attribute}` paths through a relation. Each one is an extra request
+                //   to Drupal, and its weight is added once to every item it matched, e.g. a book whose author's name
+                //   matches. Defaults to none.
+                // Run `php artisan drupal:contract` to list the filters Drupal must allow, and `drupal:validate` to
+                // check them against a live backend.
+                'term_fields' => ['field_title' => 5, 'field_short_description.value' => 1],
+                'related_term_fields' => ['field_author.title' => 3, 'field_category.name' => 2],
+            ],
         ],
 
         // Referenced by the book's `authors` relation; a content type of its own so it has pages too.
@@ -167,12 +180,6 @@ return [
             'entity_type' => 'node',
             'bundle' => 'author',
             'collection_path' => 'node/author',
-            'listing_path' => '/authors',
-            'per_page' => 20,
-            'default_sort' => 'title',
-            // Hides authors without books from lists, search and suggestions (not from their own page).
-            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
-            'title_attribute' => 'title',
             'fields' => [
                 'name' => ['source' => 'title', 'required' => true],
                 'bio' => ['source' => 'bio', 'type' => 'html'],
@@ -180,6 +187,14 @@ return [
                 // side, and arrives in the JSON:API resource payload.
                 'book_count' => ['source' => 'book_count', 'type' => 'integer'],
             ],
+            'listing' => [
+                'path' => '/authors',
+                'per_page' => 20,
+                'default_sort' => 'title',
+            ],
+            // Hides authors without books from lists, search and suggestions (not from their own page).
+            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
+            'title_attribute' => 'title',
         ],
 
         // A vocabulary is a taxonomy_term bundle, referenced by the book's `categories` relation.
@@ -187,17 +202,20 @@ return [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'category',
             'collection_path' => 'taxonomy_term/category',
-            'searchable' => true,
-            'listing_path' => '/categories',
-            'per_page' => 20,
-            'default_sort' => 'name',
-            'title_attribute' => 'name',
-            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
                 'name' => ['source' => 'name', 'required' => true],
                 'description' => ['source' => 'description', 'type' => 'html'],
                 'book_count' => ['source' => 'book_count', 'type' => 'integer'],
             ],
+            'listing' => [
+                'path' => '/categories',
+                'per_page' => 20,
+                'default_sort' => 'name',
+            ],
+            // A taxonomy term is searchable only when enabled.
+            'search' => ['enabled' => true],
+            'title_attribute' => 'name',
+            'conditions' => [['attribute' => 'book_count', 'operator' => '>', 'value' => 0]],
         ],
     ],
 

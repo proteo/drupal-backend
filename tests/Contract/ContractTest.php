@@ -50,7 +50,7 @@ class ContractTest extends DescriptorTestCase
         $config = $this->fixture('conference');
         $before = $this->markdown($config);
 
-        $config['content_types']['talk']['filters']['topic']['native_path'] = 'renamed.id';
+        $config['content_types']['talk']['search']['filters']['topic']['native_path'] = 'renamed.id';
 
         $this->assertNotSame($before, $this->markdown($config));
     }

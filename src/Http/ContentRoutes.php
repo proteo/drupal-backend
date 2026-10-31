@@ -12,7 +12,7 @@ use Proteo\DrupalBackend\Http\Controllers\ContentPageController;
 
 /**
  * Registers the item and listing routes the descriptor implies:
- * `/{url_prefix}/{alias}` named `{key}`, `listing_path` named `{key}.index`, and
+ * `/{url_prefix}/{alias}` named `{key}`, `listing.path` named `{key}.index`, and
  * each Page's `routes` entry (slug => URL) named `page.{slug}`.
  */
 class ContentRoutes

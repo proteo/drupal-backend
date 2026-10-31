@@ -14,7 +14,7 @@ use Proteo\DrupalBackend\Livewire\Concerns\PaginatesListing;
 use Psr\SimpleCache\InvalidArgumentException;
 
 /**
- * A paginated listing of any content type the descriptor gives a `per_page`.
+ * A paginated listing of any content type the descriptor gives a `listing.per_page`.
  *
  * Optionally narrowed to the items related to one entry through a content
  * relation (e.g. the talks of a speaker). Everything that reaches the
@@ -34,7 +34,7 @@ class Listing extends Component
     #[Locked]
     public ?string $uuid = null;
 
-    /** Defaults to the descriptor's `per_page`. */
+    /** Defaults to the descriptor's `listing.per_page`. */
     #[Locked]
     public ?int $perPage = null;
 

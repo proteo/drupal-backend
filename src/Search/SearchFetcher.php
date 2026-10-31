@@ -34,7 +34,7 @@ class SearchFetcher
      * concurrently. If any request fails the whole search fails.
      *
      * @param  string  $tab  Content type key; an unknown or unsearched one means the first tab.
-     * @param  string  $sort  `relevance`, `title` or a name declared in the active type's `sorts`.
+     * @param  string  $sort  `relevance`, `title` or a name declared in the active type's `search.sorts`.
      *
      * @throws InvalidArgumentException
      * @throws \JsonException

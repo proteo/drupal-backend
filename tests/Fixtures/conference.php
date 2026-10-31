@@ -33,9 +33,11 @@ return [
             'bundle' => 'talk',
             'url_prefix' => 'talk',
             'alias_prefix' => '',
-            'listing_path' => '/talks',
-            'per_page' => 15,
-            'default_sort' => '-created',
+            'listing' => [
+                'path' => '/talks',
+                'per_page' => 15,
+                'default_sort' => '-created',
+            ],
             'decorator' => TalkDecorator::class,
             'fields' => [
                 'title' => ['source' => 'title', 'required' => true],
@@ -57,17 +59,19 @@ return [
                 'item' => ['speakers', 'topics', 'tracks', 'slide_resources', 'recording_resources', 'cover'],
                 'listing' => ['cover', 'speakers', 'topics', 'slide_resources', 'recording_resources'],
             ],
-            'filters' => [
-                'topic' => ['type' => 'equals', 'relation' => 'topics', 'native_path' => 'topic.id'],
-                'speaker' => ['type' => 'equals', 'relation' => 'speakers', 'native_path' => 'speaker.id'],
-                'track' => ['type' => 'equals', 'relation' => 'tracks', 'native_path' => 'tracks.id'],
-                'year' => ['type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021],
-                'materials' => ['type' => 'boolean', 'fields' => ['slides' => ['native' => 'has_slides'], 'recording' => ['native' => 'has_recording']], 'match' => 'any'],
+            'search' => [
+                'filters' => [
+                    'topic' => ['type' => 'equals', 'relation' => 'topics', 'native_path' => 'topic.id'],
+                    'speaker' => ['type' => 'equals', 'relation' => 'speakers', 'native_path' => 'speaker.id'],
+                    'track' => ['type' => 'equals', 'relation' => 'tracks', 'native_path' => 'tracks.id'],
+                    'year' => ['type' => 'year_range', 'native_path' => 'created', 'first_year' => 2021],
+                    'materials' => ['type' => 'boolean', 'fields' => ['slides' => ['native' => 'has_slides'], 'recording' => ['native' => 'has_recording']], 'match' => 'any'],
+                ],
+                'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
+                'suggest_subtitle' => 'speakers',
+                'term_fields' => ['title' => 5, 'description.value' => 1],
+                'related_term_fields' => ['speaker.title' => 3, 'topic.name' => 2, 'tracks.name' => 2],
             ],
-            'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
-            'suggest_subtitle' => 'speakers',
-            'term_fields' => ['title' => 5, 'description.value' => 1],
-            'related_term_fields' => ['speaker.title' => 3, 'topic.name' => 2, 'tracks.name' => 2],
             'seo' => ['title' => 'title', 'description' => ['field' => 'teaser', 'max' => 160], 'image' => 'cover', 'author' => 'speakers'],
         ],
         // #endregion talk
@@ -78,18 +82,22 @@ return [
             'bundle' => 'workshop',
             'url_prefix' => 'workshop',
             'alias_prefix' => '',
-            'listing_path' => '/workshops',
+            'listing' => [
+                'path' => '/workshops',
+            ],
             'title_attribute' => 'title',
             'fields' => [
                 'title' => ['source' => 'title', 'required' => true],
                 'level' => ['source' => 'level'],
             ],
-            'filters' => [
-                'level' => ['type' => 'equals', 'relation' => 'levels', 'native_path' => 'level.id'],
+            'search' => [
+                'filters' => [
+                    'level' => ['type' => 'equals', 'relation' => 'levels', 'native_path' => 'level.id'],
+                ],
+                'sorts' => ['soonest' => 'start'],
+                'term_fields' => ['title' => 5],
             ],
             'relations' => ['levels' => ['to' => 'topic', 'via' => 'level', 'many' => true]],
-            'sorts' => ['soonest' => 'start'],
-            'term_fields' => ['title' => 5],
         ],
 
         // #region speaker
@@ -99,10 +107,14 @@ return [
             'bundle' => 'speaker',
             'url_prefix' => 'speaker',
             'alias_prefix' => '',
-            'listing_path' => '/speakers',
-            'per_page' => 20,
-            'default_sort' => 'title',
-            'searchable' => false,
+            'search' => [
+                'enabled' => false,
+            ],
+            'listing' => [
+                'path' => '/speakers',
+                'per_page' => 20,
+                'default_sort' => 'title',
+            ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'title_attribute' => 'title',
             'fields' => [
@@ -116,10 +128,14 @@ return [
         'topic' => [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'topic',
-            'searchable' => true,
-            'listing_path' => '/topics',
-            'per_page' => 20,
-            'default_sort' => 'name',
+            'search' => [
+                'enabled' => true,
+            ],
+            'listing' => [
+                'path' => '/topics',
+                'per_page' => 20,
+                'default_sort' => 'name',
+            ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'title_attribute' => 'name',
             'fields' => [
@@ -133,7 +149,9 @@ return [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'tracks',
             'collection_path' => 'taxonomy_term/track',
-            'searchable' => true,
+            'search' => [
+                'enabled' => true,
+            ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'title_attribute' => 'name',
             'fields' => [

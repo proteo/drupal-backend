@@ -141,10 +141,10 @@ class DescriptorValidator
 
             foreach ($filter->parameters() as $parameter) {
                 if (in_array($parameter, self::RESERVED_PARAMETERS, true)) {
-                    $problems[] = "$at.filters.$filter->key: [$parameter] is reserved for the search page.";
+                    $problems[] = "$at.search.filters.$filter->key: [$parameter] is reserved for the search page.";
                 }
                 if (isset($parameters[$parameter])) {
-                    $problems[] = "$at.filters.$filter->key: the URL parameter [$parameter] is already used by filter [{$parameters[$parameter]}].";
+                    $problems[] = "$at.search.filters.$filter->key: the URL parameter [$parameter] is already used by filter [{$parameters[$parameter]}].";
                 }
                 $parameters[$parameter] = $filter->key;
             }
@@ -159,7 +159,7 @@ class DescriptorValidator
         }
 
         if ($type->perPage !== null && $type->perPage < 1) {
-            $problems[] = "$at.per_page: [$type->perPage] must be at least 1.";
+            $problems[] = "$at.listing.per_page: [$type->perPage] must be at least 1.";
         }
 
         $class = $this->entities?->find($type);
@@ -239,7 +239,7 @@ class DescriptorValidator
         $at = "content_types.$type->key";
 
         if ($type->suggestSubtitle !== null && ($type->relations[$type->suggestSubtitle] ?? null)?->kind !== RelationKind::Content) {
-            $problems[] = "$at.suggest_subtitle: [$type->suggestSubtitle] is not a content relation of this type.";
+            $problems[] = "$at.search.suggest_subtitle: [$type->suggestSubtitle] is not a content relation of this type.";
         }
 
         // The entity type decides the role; `role` may only narrow a node to a Page or Reference.
@@ -252,7 +252,7 @@ class DescriptorValidator
         }
 
         if ($type->searchable && ($type->role === Role::Page || $type->role === Role::Reference)) {
-            $problems[] = "$at.searchable: a {$type->role->value} is never searchable.";
+            $problems[] = "$at.search.enabled: a {$type->role->value} is never searchable.";
         }
 
         if ($type->role === Role::Facet) {
@@ -302,7 +302,7 @@ class DescriptorValidator
      */
     private function filter(Descriptor $descriptor, ContentType $type, Filter $filter, ?Capabilities $capabilities, array &$problems): void
     {
-        $at = "content_types.$type->key.filters.$filter->key";
+        $at = "content_types.$type->key.search.filters.$filter->key";
 
         switch ($filter->type) {
             case FilterType::Equals:
@@ -371,7 +371,7 @@ class DescriptorValidator
                 continue;
             }
             if (isset($paths[$type->listingPath])) {
-                $problems[] = "content_types.$type->key.listing_path: [$type->listingPath] is already used by [{$paths[$type->listingPath]}].";
+                $problems[] = "content_types.$type->key.listing.path: [$type->listingPath] is already used by [{$paths[$type->listingPath]}].";
             }
             $paths[$type->listingPath] = $type->key;
         }
@@ -431,13 +431,13 @@ class DescriptorValidator
 
             // A backend with its own fulltext may match a type without term fields.
             if ($type->termFields === [] && $capabilities !== null && ! $capabilities->fulltext) {
-                $problems[] = "$at.term_fields: a searchable type needs at least one field to match a term against.";
+                $problems[] = "$at.search.term_fields: a searchable type needs at least one field to match a term against.";
             }
 
             foreach (array_keys($type->filters) as $name) {
                 foreach ($type->filters[$name]->parameters() as $parameter) {
                     if (isset($filters[$parameter]) && $filters[$parameter] !== $type->key) {
-                        $problems[] = "$at.filters.$name: [$parameter] is already used by [{$filters[$parameter]}]; filter keys are unique across types.";
+                        $problems[] = "$at.search.filters.$name: [$parameter] is already used by [{$filters[$parameter]}]; filter keys are unique across types.";
                     }
                     $filters[$parameter] ??= $type->key;
                 }

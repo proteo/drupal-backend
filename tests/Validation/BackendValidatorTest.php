@@ -399,7 +399,7 @@ class BackendValidatorTest extends DescriptorTestCase
 
     public function test_a_boolean_without_a_native_path_fails_when_the_backend_cannot_answer_it(): void
     {
-        $this->useFixture('conference', ['content_types' => ['talk' => ['filters' => ['materials' => ['fields' => ['recording' => ['native' => null]]]]]]]);
+        $this->useFixture('conference', ['content_types' => ['talk' => ['search' => ['filters' => ['materials' => ['fields' => ['recording' => ['native' => null]]]]]]]]);
         $this->backend();
 
         $result = $this->find('extensions', 'Descriptor');

@@ -101,7 +101,7 @@ class SettingsTest extends DescriptorTestCase
             'search cache' => ['search.cache', -1, 'search.cache: [-1] must be at least 0.'],
             'search page size' => ['search.per_page', 0, 'search.per_page: [0] must be at least 1.'],
             'term bounds' => ['search.term', ['min' => 9, 'max' => 3], 'search.term: min [9] cannot be more than max [3].'],
-            'type page size' => ['content_types.talk.per_page', 0, 'content_types.talk.per_page: [0] must be at least 1.'],
+            'type page size' => ['content_types.talk.listing.per_page', 0, 'content_types.talk.listing.per_page: [0] must be at least 1.'],
             'source tolerance' => ['sources.default.cache_flush_webhook.tolerance', 0, 'sources.default.cache_flush_webhook.tolerance: [0] must be at least 1 second.'],
             'source timeout' => ['sources.default.timeout', 0, 'sources.default.timeout: [0] must be at least 1 second.'],
             'base url scheme' => ['sources.default.base_url', 'cms.test', 'sources.default.base_url: [cms.test] must start with http:// or https:// and name a host.'],

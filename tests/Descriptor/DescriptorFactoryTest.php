@@ -238,7 +238,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
     public function test_the_role_follows_the_entity_type(): void
     {
         $config = $this->fixture('conference');
-        unset($config['content_types']['talk']['role'], $config['content_types']['topic']['role'], $config['content_types']['topic']['searchable']);
+        unset($config['content_types']['talk']['role'], $config['content_types']['topic']['role'], $config['content_types']['topic']['search']);
 
         $descriptor = $this->descriptor($config);
 
@@ -328,12 +328,27 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->descriptor($config);
     }
 
+    public function test_flat_listing_and_search_keys_point_at_their_group(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['speaker']['per_page'] = 20;
+        $config['content_types']['talk']['term_fields'] = ['title' => 5];
+
+        try {
+            $this->descriptor($config);
+            $this->fail('A flat listing or search key must not load.');
+        } catch (InvalidDescriptor $e) {
+            $this->assertStringContainsString('content_types.speaker.per_page: move it to `listing.per_page`', $e->getMessage());
+            $this->assertStringContainsString('content_types.talk.term_fields: move it to `search.term_fields`', $e->getMessage());
+        }
+    }
+
     public function test_an_unknown_filter_type_is_rejected(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['year']['type'] = 'between';
+        $config['content_types']['talk']['search']['filters']['year']['type'] = 'between';
 
-        $this->expectExceptionMessage('content_types.talk.filters.year.type');
+        $this->expectExceptionMessage('content_types.talk.search.filters.year.type');
 
         $this->descriptor($config);
     }
@@ -373,10 +388,10 @@ class DescriptorFactoryTest extends DescriptorTestCase
     public function test_a_boolean_field_takes_a_native_path_only(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields']['slides'] = 'has_slides';
+        $config['content_types']['talk']['search']['filters']['materials']['fields']['slides'] = 'has_slides';
 
         $this->expectException(InvalidDescriptor::class);
-        $this->expectExceptionMessage('content_types.talk.filters.materials.fields.slides');
+        $this->expectExceptionMessage('content_types.talk.search.filters.materials.fields.slides');
 
         $this->descriptor($config);
     }

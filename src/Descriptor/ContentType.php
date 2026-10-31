@@ -23,7 +23,7 @@ final readonly class ContentType
      * @param  array<string, string>  $dottedIncludes  Dotted include entries (`documents.file`) to their expanded path.
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
      * @param  ?string  $suggestSubtitle  Content relation whose first entry's name is shown beside a search suggestion.
-     * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `url_prefix` or `listing_path`.
+     * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `url_prefix` or `listing.path`.
      */
     public function __construct(
         public string $key,

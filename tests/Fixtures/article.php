@@ -20,7 +20,9 @@ return [
             'bundle' => 'article',
             'url_prefix' => 'articles',
             'alias_prefix' => 'articles',
-            'listing_path' => '/articles',
+            'listing' => [
+                'path' => '/articles',
+            ],
             'fields' => [
                 'title' => ['source' => 'title', 'required' => true],
                 'published' => ['source' => 'created', 'type' => 'date'],
@@ -36,11 +38,13 @@ return [
                 'item' => ['writers', 'topics', 'genre', 'hero'],
                 'listing' => ['hero', 'genre'],
             ],
-            'filters' => [
-                'topic' => ['type' => 'equals', 'relation' => 'topics', 'native_path' => 'topics.id'],
-                'genre' => ['type' => 'equals', 'relation' => 'genre', 'native_path' => 'genre.id'],
+            'search' => [
+                'filters' => [
+                    'topic' => ['type' => 'equals', 'relation' => 'topics', 'native_path' => 'topics.id'],
+                    'genre' => ['type' => 'equals', 'relation' => 'genre', 'native_path' => 'genre.id'],
+                ],
+                'sorts' => ['newest' => '-created'],
             ],
-            'sorts' => ['newest' => '-created'],
         ],
         // #endregion article
 
@@ -48,10 +52,14 @@ return [
         'writer' => [
             'entity_type' => 'node',
             'bundle' => 'writer',
-            'searchable' => false,
+            'search' => [
+                'enabled' => false,
+            ],
             'url_prefix' => 'writers',
             'alias_prefix' => 'writers',
-            'listing_path' => '/writers',
+            'listing' => [
+                'path' => '/writers',
+            ],
             'conditions' => [['attribute' => 'article_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
                 'name' => ['source' => 'title', 'required' => true],
@@ -74,7 +82,9 @@ return [
             'role' => 'facet',
             'entity_type' => 'taxonomy_term',
             'bundle' => 'genre',
-            'listing_path' => '/genres',
+            'listing' => [
+                'path' => '/genres',
+            ],
             'conditions' => [['attribute' => 'article_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
                 'name' => ['source' => 'name', 'required' => true],

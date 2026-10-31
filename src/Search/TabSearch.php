@@ -10,7 +10,7 @@ use Proteo\DrupalBackend\Descriptor\ContentType;
 final readonly class TabSearch
 {
     /**
-     * @param  string  $sort  `relevance`, `title` or a name declared in the type's `sorts`.
+     * @param  string  $sort  `relevance`, `title` or a name declared in the type's `search.sorts`.
      * @param  bool  $active  Only the shown tab needs includes, a sort and a listing; the others are fetched for their count.
      */
     public function __construct(

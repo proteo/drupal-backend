@@ -24,7 +24,7 @@ class SearchTabsTest extends TestCase
     {
         $config = require __DIR__.'/../Fixtures/conference.php';
         unset($config['search']['tabs']);
-        $config['content_types']['track']['searchable'] = false;
+        $config['content_types']['track']['search']['enabled'] = false;
 
         return $config;
     }

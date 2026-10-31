@@ -66,7 +66,7 @@ class ContentFetcher
     public function all(string $contentType, int $page, ?int $limit = null, ?string $relation = null, ?string $uuid = null): Listing
     {
         $type = $this->descriptor->contentType($contentType);
-        $limit ??= $type->perPage ?? throw new LogicException("Content type [$contentType] declares no per_page.");
+        $limit ??= $type->perPage ?? throw new LogicException("Content type [$contentType] declares no listing.per_page.");
 
         $query = ['sort' => $type->defaultSort] + $type->conditionQuery();
 

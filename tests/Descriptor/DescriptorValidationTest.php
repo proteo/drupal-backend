@@ -130,7 +130,7 @@ class DescriptorValidationTest extends DescriptorTestCase
 
     public function test_an_equals_filter_needs_a_content_relation_of_its_type(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.filters.topic.relation', 'cover');
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.filters.topic.relation', 'cover');
 
         $this->assertProblem('filters.topic.relation', $config);
     }
@@ -138,7 +138,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_an_equals_filter_and_a_year_range_need_a_native_path(): void
     {
         $config = $this->fixture('conference');
-        unset($config['content_types']['talk']['filters']['topic']['native_path'], $config['content_types']['talk']['filters']['year']['native_path']);
+        unset($config['content_types']['talk']['search']['filters']['topic']['native_path'], $config['content_types']['talk']['search']['filters']['year']['native_path']);
 
         $this->assertProblem('filters.topic.native_path', $config);
         $this->assertProblem('filters.year.native_path', $config);
@@ -147,20 +147,20 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_a_year_range_needs_a_first_year(): void
     {
         $config = $this->fixture('conference');
-        unset($config['content_types']['talk']['filters']['year']['first_year']);
+        unset($config['content_types']['talk']['search']['filters']['year']['first_year']);
 
         $this->assertProblem('filters.year.first_year', $config);
     }
 
     public function test_a_boolean_filter_needs_at_least_one_field(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.filters.materials.fields', []);
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.filters.materials.fields', []);
         $this->assertProblem('filters.materials.fields: a boolean filter needs', $config);
     }
 
     public function test_a_boolean_without_a_native_path_needs_a_backend_with_index_only_booleans(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.filters.materials.fields.recording', []);
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.filters.materials.fields.recording', []);
 
         $this->assertSame([], $this->problems($config));
         $this->assertNotEmpty(array_filter($this->problems($config, new Capabilities), fn (string $p): bool => str_contains($p, 'filters.materials.fields.recording.native')));
@@ -179,7 +179,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_a_filter_key_cannot_clash_with_a_search_parameter(string $name): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters'][$name] = $config['content_types']['talk']['filters']['topic'];
+        $config['content_types']['talk']['search']['filters'][$name] = $config['content_types']['talk']['search']['filters']['topic'];
 
         $this->assertProblem("filters.$name: [$name] is reserved", $config);
     }
@@ -187,24 +187,24 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_a_boolean_parameter_cannot_clash_with_a_search_parameter(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['filters']['materials']['fields'] = ['page' => ['native' => 'has_slides']];
+        $config['content_types']['talk']['search']['filters']['materials']['fields'] = ['page' => ['native' => 'has_slides']];
 
         $this->assertProblem('filters.materials: [page] is reserved', $config);
     }
 
     public function test_url_parameters_must_be_unique_within_a_type(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.filters.materials.fields', ['year' => ['native' => 'has_slides']]);
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.filters.materials.fields', ['year' => ['native' => 'has_slides']]);
 
         $this->assertProblem('the URL parameter [year] is already used by filter [year]', $config);
     }
 
     public function test_a_facet_may_declare_filters(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.speaker.filters', ['track' => ['type' => 'equals', 'relation' => 'x', 'native_path' => 'x.id']]);
+        $config = $this->with($this->fixture('conference'), 'content_types.speaker.search.filters', ['track' => ['type' => 'equals', 'relation' => 'x', 'native_path' => 'x.id']]);
 
-        $this->assertProblem('content_types.speaker.filters.track.relation', $config);
-        $this->assertNoProblem('content_types.speaker.filters: ', $config);
+        $this->assertProblem('content_types.speaker.search.filters.track.relation', $config);
+        $this->assertNoProblem('content_types.speaker.search.filters: ', $config);
     }
 
     public function test_seo_must_point_at_fields_or_relations(): void
@@ -245,18 +245,18 @@ class DescriptorValidationTest extends DescriptorTestCase
 
     public function test_listing_paths_must_be_unique(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.speaker.listing_path', '/talks');
+        $config = $this->with($this->fixture('conference'), 'content_types.speaker.listing.path', '/talks');
 
-        $this->assertProblem('listing_path: [/talks] is already used by [talk]', $config);
+        $this->assertProblem('listing.path: [/talks] is already used by [talk]', $config);
     }
 
     public function test_a_page_or_reference_is_never_searchable(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.page.searchable', true);
-        $this->assertProblem('content_types.page.searchable: a page is never searchable', $config);
+        $config = $this->with($this->fixture('conference'), 'content_types.page.search.enabled', true);
+        $this->assertProblem('content_types.page.search.enabled: a page is never searchable', $config);
 
-        $config = $this->with($this->fixture('conference'), 'content_types.review.searchable', true);
-        $this->assertProblem('content_types.review.searchable: a reference is never searchable', $config);
+        $config = $this->with($this->fixture('conference'), 'content_types.review.search.enabled', true);
+        $this->assertProblem('content_types.review.search.enabled: a reference is never searchable', $config);
     }
 
     public function test_the_role_must_fit_the_entity_type(): void
@@ -293,7 +293,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     {
         $config = $this->fixture('conference');
         foreach (['talk', 'workshop', 'topic', 'track'] as $key) {
-            $config['content_types'][$key]['searchable'] = false;
+            $config['content_types'][$key]['search']['enabled'] = false;
         }
         $config['search']['tabs'] = [];
 
@@ -313,8 +313,8 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_filter_keys_are_unique_across_types(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal', 'filters' => ['year' => ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000]]];
-        $config['content_types']['talk']['filters']['year'] = ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000];
+        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal', 'search' => ['filters' => ['year' => ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000]]]];
+        $config['content_types']['talk']['search']['filters']['year'] = ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000];
 
         $this->assertProblem('filter keys are unique across types', $config);
     }
@@ -322,7 +322,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_search_is_not_checked_while_it_is_disabled(): void
     {
         $config = $this->with($this->fixture('conference'), 'search.enabled', false);
-        $config = $this->with($config, 'content_types.talk.searchable', false);
+        $config = $this->with($config, 'content_types.talk.search.enabled', false);
 
         $this->assertSame([], $this->problems($config));
     }
@@ -365,14 +365,14 @@ class DescriptorValidationTest extends DescriptorTestCase
 
     public function test_a_native_backend_needs_term_fields_on_a_searchable_type(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.term_fields', []);
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.term_fields', []);
 
         $this->assertNotEmpty(array_filter($this->problems($config, new Capabilities), fn (string $p): bool => str_contains($p, 'term_fields')));
     }
 
     public function test_a_backend_with_fulltext_does_not_need_term_fields(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.term_fields', []);
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.search.term_fields', []);
 
         $this->assertSame([], $this->problems($config, new Capabilities(fulltext: true)));
     }
@@ -396,7 +396,7 @@ class DescriptorValidationTest extends DescriptorTestCase
 
     public function test_the_suggestion_subtitle_must_be_a_content_relation(): void
     {
-        $this->assertProblem('suggest_subtitle', $this->with($this->fixture('conference'), 'content_types.talk.suggest_subtitle', 'cover'));
+        $this->assertProblem('suggest_subtitle', $this->with($this->fixture('conference'), 'content_types.talk.search.suggest_subtitle', 'cover'));
     }
 
     public function test_search_requirements_are_not_checked_while_search_is_off(): void

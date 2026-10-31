@@ -14,7 +14,14 @@ final class RemovedKeys
         'facet_of', 'count_field', 'any_flag', 'link',
         'search.index', 'search.index_lookup_pages', 'search.match_strategy', 'match_strategy', 'index_bundle', 'index_fields',
         'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity', 'native_collection',
+        ...self::LISTING_KEYS, ...self::SEARCH_KEYS,
     ];
+
+    /** Content type keys moved under `listing`. */
+    private const array LISTING_KEYS = ['listing_path', 'per_page', 'default_sort'];
+
+    /** Content type keys moved under `search`. */
+    private const array SEARCH_KEYS = ['searchable', 'sorts', 'filters', 'term_fields', 'related_term_fields', 'suggest_subtitle'];
 
     private const string EXTENSION = 'the `proteo/drupal-search-api` package';
 
@@ -37,6 +44,15 @@ final class RemovedKeys
         'entity' => 'drop it: the Entity class is found by name from `entity_type` and `bundle`, e.g. `App\\Content\\Book` for `node/book`',
         'native_collection' => 'rename it `collection_path` and give the full path under `jsonapi_path`, e.g. `taxonomy_term/track` for `track`; drop it when that is `{entity_type}/{bundle}`',
         'related' => 'drop it and pass `:criteria`, `:types`, `:limit` and `:order` to `<x-drupal::related>`, or build a `RelatedRequest` at the call site',
+        'listing_path' => 'move it to `listing.path`',
+        'per_page' => 'move it to `listing.per_page`',
+        'default_sort' => 'move it to `listing.default_sort`',
+        'searchable' => 'move it to `search.enabled`',
+        'sorts' => 'move it to `search.sorts`',
+        'filters' => 'move it to `search.filters`',
+        'term_fields' => 'move it to `search.term_fields`',
+        'related_term_fields' => 'move it to `search.related_term_fields`',
+        'suggest_subtitle' => 'move it to `search.suggest_subtitle`',
     ];
 
     /**
@@ -72,29 +88,34 @@ final class RemovedKeys
                 continue;
             }
 
-            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity', 'native_collection'] as $name) {
+            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity', 'native_collection', ...self::LISTING_KEYS, ...self::SEARCH_KEYS] as $name) {
                 if (array_key_exists($name, $type)) {
                     $report($name, "content_types.$key.$name");
                 }
             }
 
-            foreach ((array) ($type['filters'] ?? []) as $name => $filter) {
-                if (! is_array($filter)) {
-                    continue;
-                }
+            // Filters sat on the type itself before they moved under `search`.
+            $filterSets = ['filters' => $type['filters'] ?? [], 'search.filters' => is_array($type['search'] ?? null) ? ($type['search']['filters'] ?? []) : []];
 
-                if (($filter['type'] ?? null) === 'any_flag') {
-                    $report('any_flag', "content_types.$key.filters.$name.type");
-                }
+            foreach ($filterSets as $at => $filters) {
+                foreach ((array) $filters as $name => $filter) {
+                    if (! is_array($filter)) {
+                        continue;
+                    }
 
-                if (array_key_exists('index_field', $filter)) {
-                    $report('index_field', "content_types.$key.filters.$name.index_field");
-                }
+                    if (($filter['type'] ?? null) === 'any_flag') {
+                        $report('any_flag', "content_types.$key.$at.$name.type");
+                    }
 
-                foreach ((array) ($filter['fields'] ?? []) as $parameter => $field) {
-                    // Schema 2 also accepted a bare string: the index column.
-                    if (is_string($field) || (is_array($field) && array_key_exists('index', $field))) {
-                        $report('boolean.index', "content_types.$key.filters.$name.fields.$parameter".(is_string($field) ? '' : '.index'));
+                    if (array_key_exists('index_field', $filter)) {
+                        $report('index_field', "content_types.$key.$at.$name.index_field");
+                    }
+
+                    foreach ((array) ($filter['fields'] ?? []) as $parameter => $field) {
+                        // Schema 2 also accepted a bare string: the index column.
+                        if (is_string($field) || (is_array($field) && array_key_exists('index', $field))) {
+                            $report('boolean.index', "content_types.$key.$at.$name.fields.$parameter".(is_string($field) ? '' : '.index'));
+                        }
                     }
                 }
             }
