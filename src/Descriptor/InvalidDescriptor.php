@@ -33,7 +33,7 @@ class InvalidDescriptor extends RuntimeException
 
     public static function legacyConfig(): self
     {
-        return new self('config/drupal-backend.php is no longer read. Move its keys (schema_version, sources, default_source, content_types, search, routes, webhook, limits) into config/drupal.php, delete config/drupal-backend.php, and drop every `entity` key: the Entity class is now found by name.');
+        return new self('config/drupal-backend.php is no longer read. Move its keys (schema_version, sources, default_source, content_types, search, routes, cache_flush_webhook, limits) into config/drupal.php, delete config/drupal-backend.php, and drop every `entity` key: the Entity class is now found by name.');
     }
 
     public static function schemaMismatch(mixed $found): self

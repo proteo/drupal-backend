@@ -56,10 +56,10 @@ class DescriptorValidator
         array_push($problems, ...$descriptor->http->problems('drupal'), ...$descriptor->cache->problems(), ...$descriptor->related->problems());
 
         if ($descriptor->webhook->tolerance < 1) {
-            $problems[] = "webhook.tolerance: [{$descriptor->webhook->tolerance}] must be at least 1 second.";
+            $problems[] = "cache_flush_webhook.tolerance: [{$descriptor->webhook->tolerance}] must be at least 1 second.";
         }
 
-        foreach (['content' => $descriptor->limits->content, 'search_suggest' => $descriptor->limits->searchSuggest, 'drupal_webhook' => $descriptor->limits->drupalWebhook] as $name => $limit) {
+        foreach (['content' => $descriptor->limits->content, 'search_suggest' => $descriptor->limits->searchSuggest, 'cache_flush_webhook' => $descriptor->limits->cacheFlushWebhook] as $name => $limit) {
             if ($limit < 1) {
                 $problems[] = "limits.$name: [$limit] must be at least 1 request per minute.";
             }
@@ -85,14 +85,14 @@ class DescriptorValidator
             }
 
             if ($source->webhookTolerance !== null && $source->webhookTolerance < 1) {
-                $problems[] = "sources.$source->name.webhook.tolerance: [$source->webhookTolerance] must be at least 1 second.";
+                $problems[] = "sources.$source->name.cache_flush_webhook.tolerance: [$source->webhookTolerance] must be at least 1 second.";
             }
 
             array_push($problems, ...$descriptor->http->with($source->overrides, "sources.$source->name")->problems("sources.$source->name"));
 
             foreach ($source->flushAlsoSources as $other) {
                 if (! isset($descriptor->sources[$other])) {
-                    $problems[] = "sources.$source->name.flush.also.sources: unknown source [$other].";
+                    $problems[] = "sources.$source->name.flush_cache.also.sources: unknown source [$other].";
                 }
             }
         }

@@ -10,6 +10,6 @@ final readonly class LimitsConfig
     public function __construct(
         public int $content = 120,
         public int $searchSuggest = 60,
-        public int $drupalWebhook = 60,
+        public int $cacheFlushWebhook = 60,
     ) {}
 }

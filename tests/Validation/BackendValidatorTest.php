@@ -33,7 +33,7 @@ class BackendValidatorTest extends DescriptorTestCase
 
         config(['drupal.cache.enabled' => false, 'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0]);
 
-        $this->useFixture('conference', ['sources' => ['reviews' => ['webhook' => ['secret' => 'reviews-secret']]]]);
+        $this->useFixture('conference', ['sources' => ['reviews' => ['cache_flush_webhook' => ['secret' => 'reviews-secret']]]]);
     }
 
     protected function drupalDescriptor(): Descriptor
@@ -91,7 +91,7 @@ class BackendValidatorTest extends DescriptorTestCase
             if ($path === $source->jsonapiPath) {
                 $types = array_filter($this->descriptor->contentTypes, fn (ContentType $t): bool => $t->source === $source->name);
 
-                return ['links' => ['self' => ['href' => $url]] + array_fill_keys(array_map(fn (ContentType $t): string => $t->resourceType(), $types), ['href' => $url])];
+                return ['links' => ['self' => ['href' => $url]] + array_combine(array_map(fn (ContentType $t): string => $t->resourceType(), $types), array_map(fn (ContentType $t): array => ['href' => $url.'/'.$t->resourcePath()], $types))];
             }
         }
 
@@ -206,6 +206,16 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->assertStringContainsString('contract section', (string) $result->hint);
     }
 
+    public function test_resource_path_must_match_where_drupal_lists_the_resource(): void
+    {
+        $this->backend();
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Resource path');
+
+        $this->backend(['=https://drupal.test/jsonapi' => Http::response(['links' => ['node--talk' => ['href' => 'https://drupal.test/jsonapi/sessions/talk']]])]);
+        $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Resource path');
+        $this->assertStringContainsString('resource_path', (string) $result->hint);
+    }
+
     public function test_item_fetch_passes_warns_on_an_empty_collection_and_fails_on_an_error(): void
     {
         $this->backend();
@@ -289,7 +299,7 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->backend();
         $this->assertStatus(CheckStatus::Warn, 'source:reviews', 'Webhook secret');
 
-        $this->useFixture('conference', ['sources' => ['default' => ['webhook' => ['secret' => '']]]]);
+        $this->useFixture('conference', ['sources' => ['default' => ['cache_flush_webhook' => ['secret' => '']]]]);
         $this->backend();
         $this->assertStatus(CheckStatus::Fail, 'source:default', 'Webhook secret');
     }

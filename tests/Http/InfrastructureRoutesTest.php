@@ -18,8 +18,8 @@ class InfrastructureRoutesTest extends TestCase
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));
         $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
-        $app['config']->set('drupal.sources.reviews.webhook.secret', 'reviews-secret');
-        $app['config']->set('drupal.sources.default.flush.also.sources', ['reviews']);
+        $app['config']->set('drupal.sources.reviews.cache_flush_webhook.secret', 'reviews-secret');
+        $app['config']->set('drupal.sources.default.flush_cache.also.sources', ['reviews']);
         $app['config']->set('drupal.limits.search_suggest', 2);
     }
 
@@ -60,7 +60,7 @@ class InfrastructureRoutesTest extends TestCase
 
     public function test_the_webhook_needs_no_csrf_token(): void
     {
-        $this->assertSame(['throttle:drupal-webhook', 'Proteo\DrupalBackend\Http\Middleware\VerifyDrupalWebhook'], Route::getRoutes()->getByName('hooks.drupal')->gatherMiddleware());
+        $this->assertSame(['throttle:cache-flush-webhook', 'Proteo\DrupalBackend\Http\Middleware\VerifyDrupalWebhook'], Route::getRoutes()->getByName('hooks.drupal')->gatherMiddleware());
     }
 
     public function test_the_search_page_renders_the_package_view_with_its_component(): void

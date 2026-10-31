@@ -81,7 +81,7 @@ class ContractGenerator
             $lines[] = '';
             $lines[] = "- [ ] Base URL `$source->baseUrl`, JSON:API at `{$source->jsonapiPath}`";
             $lines[] = '- [ ] Webhook: '.($source->webhookSecret === null
-                ? 'no secret configured, so the webhook is inert; set `webhook.secret` to enable it'
+                ? 'no secret configured, so the webhook is inert; set `cache_flush_webhook.secret` to enable it'
                 : 'POSTs to `'.$this->webhookUrl($source).'`, signed with the shared secret');
         }
 

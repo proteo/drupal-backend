@@ -21,7 +21,7 @@ final class DescriptorSchema
         'sources.*',
         'search',
         'routes',
-        'webhook',
+        'cache_flush_webhook',
         'limits',
         'content_types.*',
         'content_types.*.fields.*',
@@ -70,8 +70,8 @@ final class DescriptorSchema
             'jsonapi_path' => true,
             'files_path' => true,
             'frontend_url' => true,
-            'webhook' => ['secret' => true, 'tolerance' => true],
-            'flush' => ['also' => ['sources' => true]],
+            'cache_flush_webhook' => ['secret' => true, 'tolerance' => true],
+            'flush_cache' => ['also' => ['sources' => true]],
             // Per-Source HTTP overrides of the shared settings above.
             'timeout' => true,
             'connect_timeout' => true,
@@ -86,6 +86,7 @@ final class DescriptorSchema
             'source' => true,
             'native_collection' => true,
             'url_prefix' => true,
+            'resource_path' => true,
             'alias_prefix' => true,
             'listing_path' => true,
             'per_page' => true,
@@ -135,8 +136,8 @@ final class DescriptorSchema
                 'term' => ['min' => true, 'max' => true, 'max_words' => true],
             ],
             'routes' => ['auto' => true, 'prefix' => true, 'middleware' => true, 'alias_pattern' => true],
-            'webhook' => ['path' => true, 'tolerance' => true],
-            'limits' => ['content' => true, 'search_suggest' => true, 'drupal_webhook' => true],
+            'cache_flush_webhook' => ['path' => true, 'tolerance' => true],
+            'limits' => ['content' => true, 'search_suggest' => true, 'cache_flush_webhook' => true],
         ];
     }
 

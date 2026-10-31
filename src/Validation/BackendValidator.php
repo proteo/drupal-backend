@@ -279,9 +279,22 @@ class BackendValidator
         $results = [new CheckResult(CheckStatus::Pass, $scope, 'JSON:API root', "$url answers", 'ok')];
 
         foreach ($types as $type) {
-            $results[] = array_key_exists($type->resourceType(), $links)
-                ? new CheckResult(CheckStatus::Pass, $type->key, 'Resource type', $type->resourceType(), 'listed')
-                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource type', $type->resourceType(), 'not listed', "Create the bundle or expose it through JSON:API; contract section \"Content type `$type->key`\".");
+            if (! array_key_exists($type->resourceType(), $links)) {
+                $results[] = new CheckResult(CheckStatus::Fail, $type->key, 'Resource type', $type->resourceType(), 'not listed', "Create the bundle or expose it through JSON:API; contract section \"Content type `$type->key`\".");
+
+                continue;
+            }
+
+            $results[] = new CheckResult(CheckStatus::Pass, $type->key, 'Resource type', $type->resourceType(), 'listed');
+
+            // JSON:API Extras can move a resource without renaming its type, so the index href is the proof.
+            $expected = $source->jsonapiPath.'/'.$type->resourcePath();
+            $href = $links[$type->resourceType()]['href'] ?? null;
+            $actual = is_string($href) ? rtrim((string) parse_url($href, PHP_URL_PATH), '/') : null;
+
+            $results[] = $actual === $expected
+                ? new CheckResult(CheckStatus::Pass, $type->key, 'Resource path', $expected, 'matches')
+                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource path', $expected, $actual ?? 'no href', "Set `resource_path` on content type `$type->key` to the path Drupal serves, relative to `jsonapi_path`.");
         }
 
         return $results;
@@ -415,7 +428,7 @@ class BackendValidator
             'Webhook secret',
             $expected,
             'not set',
-            'Set `webhook.secret` on the Source and `cache_webhook.secret` in Drupal; contract section "Drupal changes".',
+            'Set `cache_flush_webhook.secret` on the Source and `cache_webhook.secret` in Drupal; contract section "Drupal changes".',
         );
     }
 

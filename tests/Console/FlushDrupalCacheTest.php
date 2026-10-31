@@ -15,7 +15,7 @@ class FlushDrupalCacheTest extends DescriptorTestCase
 
         $config = $this->fixture('conference');
         $config['sources']['third'] = ['base_url' => 'https://third.test'];
-        $config['sources']['default']['flush'] = ['also' => ['sources' => ['reviews']]];
+        $config['sources']['default']['flush_cache'] = ['also' => ['sources' => ['reviews']]];
 
         $this->app->instance(Descriptor::class, $this->descriptor($config));
 

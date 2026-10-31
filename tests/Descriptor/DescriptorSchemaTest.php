@@ -41,7 +41,7 @@ class DescriptorSchemaTest extends TestCase
 
         $this->assertContains('native_limit', $sections['search']);
         $this->assertContains('term.min', $sections['search']);
-        $this->assertContains('webhook.secret', $sections['sources.*']);
+        $this->assertContains('cache_flush_webhook.secret', $sections['sources.*']);
         $this->assertContains('fields', $sections['content_types.*']);
         $this->assertContains('per_page', $sections['content_types.*']);
         $this->assertContains('sources', $sections['']);

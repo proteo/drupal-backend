@@ -75,10 +75,13 @@ return [
             'files_path' => env('DRUPAL_FILES_PATH'),
             // Where this source's items are served when it is not this site (a Reference content type).
             'frontend_url' => env('DRUPAL_FRONTEND_URL'),
-            // `tolerance` overrides `webhook.tolerance` below for this source; null keeps it.
-            'webhook' => ['secret' => env('WEBHOOK_SECRET'), 'tolerance' => null],
-            // Names of other sources whose cache a change signalled for this one also clears.
-            'flush' => ['also' => ['sources' => []]],
+            // `tolerance` overrides `cache_flush_webhook.tolerance` below for this source; null keeps it.
+            'cache_flush_webhook' => ['secret' => env('CACHE_WEBHOOK_SECRET'), 'tolerance' => null],
+            // `also.sources` lists other sources whose cache is cleared along with this one, whenever this
+            // source is flushed by its webhook or by `drupal:flush <source>`. It is transitive, and every name
+            // must be a declared source. Use it when content here is rendered from another source, e.g.
+            // ['also' => ['sources' => ['reviews']]]. `sources` is the only key `also` accepts.
+            'flush_cache' => ['also' => ['sources' => []]],
             // Any of 'connect_timeout', 'timeout', 'retries' and 'retry_delay_ms' set here
             // overrides the shared value above for this source only.
         ],
@@ -96,6 +99,9 @@ return [
             'entity_type' => 'node',
             'bundle' => 'book',
             'url_prefix' => 'book',
+            // Path of this type's JSON:API resource under `jsonapi_path`. This is the default, {entity_type}/{bundle};
+            // change it only if Drupal renames the resource, i.e. with the "JSON:API Extras" module.
+            'resource_path' => 'node/book',
             'alias_prefix' => '',
             'listing_path' => '/books',
             'per_page' => 15,
@@ -134,6 +140,7 @@ return [
         'author' => [
             'entity_type' => 'node',
             'bundle' => 'author',
+            'resource_path' => 'node/author',
             'listing_path' => '/authors',
             'per_page' => 20,
             'default_sort' => 'title',
@@ -151,6 +158,7 @@ return [
         'category' => [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'category',
+            'resource_path' => 'taxonomy_term/category',
             'searchable' => true,
             'native_collection' => 'category',
             'listing_path' => '/categories',
@@ -184,27 +192,30 @@ return [
     // The item and listing pages of the content types above. With `auto` on, the package registers them
     // all itself. Turn it off to register them where you want, in routes/web.php:
     //   Route::drupalContent('book', 'author', 'category');
-    // The search and webhook routes are always registered. The other keys apply to both ways.
+    // The search and cache-flush webhook routes are always registered. The other keys apply to both ways.
     'routes' => [
         'auto' => true,
         'prefix' => '',
         'middleware' => ['web'],
-        // What an alias segment may look like.
+        // Regular expression the {alias} segment of every item URL (/{url_prefix}/{alias}) must match, for all
+        // content types. A URL that doesn't match is a 404 before any request to Drupal. Don't add ^ or $, and
+        // don't allow "/" so an alias stays one segment. Loosen it only if your Drupal aliases use other
+        // characters, e.g. '[A-Za-z0-9._-]{1,128}'. Listing, page and search routes are not affected.
         'alias_pattern' => '[a-z0-9-]{1,128}',
     ],
 
     // Where Drupal signals a change, so the cache for that source is flushed.
-    'webhook' => [
+    'cache_flush_webhook' => [
         'path' => '/hooks/drupal',
         // Seconds a signed timestamp stays valid; a source may override it.
-        'tolerance' => env('WEBHOOK_TOLERANCE', 30),
+        'tolerance' => env('CACHE_WEBHOOK_TOLERANCE', 30),
     ],
 
     // Requests per minute and client.
     'limits' => [
         'content' => env('CONTENT_RATE_LIMIT', 120),
         'search_suggest' => 60,
-        'drupal_webhook' => 60,
+        'cache_flush_webhook' => 60,
     ],
 
 ];

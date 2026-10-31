@@ -16,7 +16,7 @@ return [
             'base_url' => 'https://drupal.test',
             'jsonapi_path' => '/jsonapi',
             'files_path' => '/sites/default/files',
-            'webhook' => ['secret' => 'shared-secret', 'tolerance' => 30],
+            'cache_flush_webhook' => ['secret' => 'shared-secret', 'tolerance' => 30],
         ],
         'reviews' => [
             'base_url' => 'https://reviews.test',

@@ -55,6 +55,7 @@ final readonly class ContentType
         public bool $served = true,
         public ?string $decorator = null,
         public array $dottedIncludes = [],
+        public ?string $resourcePathOverride = null,
     ) {}
 
     /**
@@ -66,11 +67,12 @@ final readonly class ContentType
     }
 
     /**
-     * Path under the JSON:API root, e.g. "node/talk".
+     * Path under the JSON:API root, e.g. "node/talk"; the `resource_path` key replaces it when
+     * Drupal renames the resource, e.g. with JSON:API Extras.
      */
     public function resourcePath(): string
     {
-        return $this->entityType.'/'.$this->bundle;
+        return $this->resourcePathOverride ?? $this->entityType.'/'.$this->bundle;
     }
 
     /**

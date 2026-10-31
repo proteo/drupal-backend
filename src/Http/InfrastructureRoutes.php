@@ -34,7 +34,7 @@ class InfrastructureRoutes
     private function webhook(): void
     {
         $path = $this->descriptor->webhook->path;
-        $middleware = ['throttle:drupal-webhook', VerifyDrupalWebhook::class];
+        $middleware = ['throttle:cache-flush-webhook', VerifyDrupalWebhook::class];
 
         $this->router->post($path, DrupalWebhookController::class)
             ->defaults('source', $this->descriptor->defaultSource)

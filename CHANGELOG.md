@@ -10,6 +10,8 @@ All notable changes to this package are documented here. The format follows [Kee
 - **Breaking:** `config/drupal-backend.php` is no longer read. While `config('drupal-backend')` exists the application refuses to boot; merge its keys into `config/drupal.php` and delete it.
 - **Breaking:** the content type `entity` key is removed (`drupal:validate` reports it). The Entity class is found by name: `App\Content\{EntityType}\{Bundle}`, then `App\Content\{Bundle}`, then the base `Entity`. Rename project classes to fit.
 - Config values are declared raw; trimming, casting, defaults and range checks live in the package, which now also rejects out-of-range timeouts, retries and cache windows, an invalid `cache.store` and a malformed `base_url` or alias pattern.
+- **Breaking:** the cache-flush webhook keys are renamed: `webhook` becomes `cache_flush_webhook` (top level and per source) and the per-source `flush` becomes `flush_cache`. `limits.drupal_webhook` (the rate limit of that webhook) becomes `limits.cache_flush_webhook`. The env names in the sample config change from `WEBHOOK_*` to `CACHE_WEBHOOK_*`.
+- New optional content type key `resource_path`: the JSON:API resource path under `jsonapi_path`, `{entity_type}/{bundle}` when unset. Set it only if Drupal renames the resource (JSON:API Extras). The published config lists it for every sample type. `url_prefix` is unchanged: it is the site URL prefix.
 - `drupal:validate` uses the configured timeouts and lists the resolved Entity class per content type.
 - The published config is a sample bookstore (`book`, `author`, `category`).
 

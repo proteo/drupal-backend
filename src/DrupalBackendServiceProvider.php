@@ -174,6 +174,6 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         RateLimiter::for('content', fn (Request $request) => Limit::perMinute($limits->content)->by($request->ip()));
         RateLimiter::for('search-suggest', fn (Request $request) => Limit::perMinute($limits->searchSuggest)->by($request->ip()));
-        RateLimiter::for('drupal-webhook', fn (Request $request) => Limit::perMinute($limits->drupalWebhook)->by($request->ip()));
+        RateLimiter::for('cache-flush-webhook', fn (Request $request) => Limit::perMinute($limits->cacheFlushWebhook)->by($request->ip()));
     }
 }

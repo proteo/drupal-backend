@@ -84,8 +84,8 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $config = $this->fixture('conference');
         $config['sources']['default']['base_url'] = 'https://drupal.test/';
         $config['sources']['default']['jsonapi_path'] = 'jsonapi/';
-        $config['sources']['reviews']['webhook'] = ['secret' => '', 'tolerance' => '45'];
-        $config['sources']['reviews']['flush'] = ['also' => ['sources' => ['default']]];
+        $config['sources']['reviews']['cache_flush_webhook'] = ['secret' => '', 'tolerance' => '45'];
+        $config['sources']['reviews']['flush_cache'] = ['also' => ['sources' => ['default']]];
         $config['sources']['reviews']['timeout'] = 4;
 
         $descriptor = $this->descriptor($config);
@@ -109,7 +109,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
             'jsonapi_path' => '',
             'files_path' => null,
             'frontend_url' => '',
-            'webhook' => ['secret' => null, 'tolerance' => '45'],
+            'cache_flush_webhook' => ['secret' => null, 'tolerance' => '45'],
         ];
         $config['search']['cache'] = '60';
         $config['limits']['content'] = '120';
@@ -151,7 +151,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertSame(['web'], $descriptor->routes->middleware);
         $this->assertSame('[a-z0-9-]{1,128}', $descriptor->routes->aliasPattern);
         $this->assertSame('/hooks/drupal', $descriptor->webhook->path);
-        $this->assertSame([120, 60, 60], [$descriptor->limits->content, $descriptor->limits->searchSuggest, $descriptor->limits->drupalWebhook]);
+        $this->assertSame([120, 60, 60], [$descriptor->limits->content, $descriptor->limits->searchSuggest, $descriptor->limits->cacheFlushWebhook]);
     }
 
     public function test_provided_values_override_the_code_defaults(): void
@@ -159,7 +159,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $config = $this->fixture('article');
         $config['search'] = ['enabled' => true, 'per_page' => 12, 'suggestions' => ['limit' => 4]];
         $config['routes'] = ['auto' => false, 'prefix' => '/shop/', 'middleware' => ['web', 'cache'], 'alias_pattern' => '[a-z]+'];
-        $config['webhook'] = ['path' => 'hooks/cms'];
+        $config['cache_flush_webhook'] = ['path' => 'hooks/cms'];
         $config['limits'] = ['content' => 30];
 
         $descriptor = $this->descriptor($config);
@@ -246,6 +246,18 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertTrue($descriptor->contentType('talk')->searchable);
         $this->assertSame(Role::Facet, $descriptor->contentType('topic')->role);
         $this->assertFalse($descriptor->contentType('topic')->searchable);
+    }
+
+    public function test_resource_path_replaces_the_derived_json_api_path(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['resource_path'] = '/sessions/talk/';
+
+        $descriptor = $this->descriptor($config);
+
+        $this->assertSame('sessions/talk', $descriptor->contentType('talk')->resourcePath());
+        $this->assertSame('node--talk', $descriptor->contentType('talk')->resourceType());
+        $this->assertSame('taxonomy_term/tracks', $descriptor->contentType('track')->resourcePath());
     }
 
     public function test_only_types_with_an_alias_or_an_opt_in_are_served(): void

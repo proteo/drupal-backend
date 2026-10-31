@@ -95,7 +95,7 @@ class VerifyDrupalWebhookTest extends TestCase
 
     public function test_it_is_inert_without_a_secret(): void
     {
-        config(['drupal.sources.default.webhook.secret' => '']);
+        config(['drupal.sources.default.cache_flush_webhook.secret' => '']);
         $this->app->forgetInstance(Descriptor::class);
 
         $this->call('POST', '/hooks/test/default', [], [], [], $this->serverHeaders($this->signed(secret: '')), '{"event":"update"}')

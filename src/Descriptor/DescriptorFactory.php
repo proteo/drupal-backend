@@ -49,7 +49,7 @@ class DescriptorFactory
             contentTypes: $types,
             search: $this->search($this->map($config, 'search'), array_keys(array_filter($types, fn (ContentType $type): bool => $type->searchable))),
             routes: $this->routes($this->map($config, 'routes')),
-            webhook: $this->webhook($this->map($config, 'webhook')),
+            webhook: $this->webhook($this->map($config, 'cache_flush_webhook')),
             limits: $this->limits($this->map($config, 'limits')),
             http: HttpConfig::from($config),
             cache: CacheConfig::from($this->map($config, 'cache')),
@@ -62,8 +62,8 @@ class DescriptorFactory
      */
     private function source(string $name, array $data): Source
     {
-        $webhook = $this->map($data, 'webhook');
-        $flush = $this->map($this->map($data, 'flush'), 'also');
+        $webhook = $this->map($data, 'cache_flush_webhook');
+        $flush = $this->map($this->map($data, 'flush_cache'), 'also');
 
         return new Source(
             name: $name,
@@ -147,6 +147,7 @@ class DescriptorFactory
             bundle: $bundle,
             nativeCollection: (string) ($data['native_collection'] ?? $bundle),
             urlPrefix: trim((string) ($data['url_prefix'] ?? $key), '/'),
+            resourcePathOverride: isset($data['resource_path']) && $data['resource_path'] !== '' ? trim((string) $data['resource_path'], '/') : null,
             aliasPrefix: trim((string) ($data['alias_prefix'] ?? $key), '/'),
             listingPath: isset($data['listing_path']) ? '/'.trim((string) $data['listing_path'], '/') : null,
             fields: $fields,
@@ -370,7 +371,7 @@ class DescriptorFactory
         return new LimitsConfig(
             content: (int) ($data['content'] ?? $defaults->content),
             searchSuggest: (int) ($data['search_suggest'] ?? $defaults->searchSuggest),
-            drupalWebhook: (int) ($data['drupal_webhook'] ?? $defaults->drupalWebhook),
+            cacheFlushWebhook: (int) ($data['cache_flush_webhook'] ?? $defaults->cacheFlushWebhook),
         );
     }
 

@@ -57,9 +57,9 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertProblem('content_types.talk.source: unknown source [elsewhere]', $this->with($this->fixture('conference'), 'content_types.talk.source', 'elsewhere'));
     }
 
-    public function test_flush_also_must_name_declared_sources(): void
+    public function test_flush_cache_also_must_name_declared_sources(): void
     {
-        $this->assertProblem('flush.also.sources: unknown source [ghost]', $this->with($this->fixture('conference'), 'sources.reviews.flush', ['also' => ['sources' => ['ghost']]]));
+        $this->assertProblem('flush_cache.also.sources: unknown source [ghost]', $this->with($this->fixture('conference'), 'sources.reviews.flush_cache', ['also' => ['sources' => ['ghost']]]));
     }
 
     /**

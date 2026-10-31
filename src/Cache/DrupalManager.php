@@ -44,7 +44,7 @@ class DrupalManager
     }
 
     /**
-     * Flushes a Source and, transitively, the Sources its `flush.also.sources` names.
+     * Flushes a Source and, transitively, the Sources its `flush_cache.also.sources` names.
      *
      * @return list<string> The Sources flushed.
      */
