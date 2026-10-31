@@ -6,7 +6,7 @@
  */
 
 return [
-    'schema_version' => 3,
+    'schema_version' => 2,
 
     'sources' => [
         'default' => ['base_url' => 'https://cms.test'],

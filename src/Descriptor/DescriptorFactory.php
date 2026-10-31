@@ -22,7 +22,7 @@ class DescriptorFactory
         $version = $config['schema_version'] ?? null;
 
         if ($version !== Descriptor::SCHEMA_VERSION) {
-            $removed = $version === 1 || $version === 2 ? RemovedKeys::in($config) : [];
+            $removed = $version === 1 ? RemovedKeys::in($config) : [];
 
             throw $removed === [] ? InvalidDescriptor::schemaMismatch($version) : InvalidDescriptor::removedKeys($removed);
         }

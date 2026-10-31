@@ -8,7 +8,7 @@ use Proteo\DrupalBackend\Tests\Fixtures\TalkDecorator;
  */
 
 return [
-    'schema_version' => 3,
+    'schema_version' => 2,
 
     // #region sources
     'sources' => [

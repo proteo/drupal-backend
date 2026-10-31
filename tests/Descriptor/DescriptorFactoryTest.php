@@ -184,10 +184,10 @@ class DescriptorFactoryTest extends DescriptorTestCase
     public function test_a_schema_version_mismatch_fails_with_an_upgrade_pointer(): void
     {
         $config = $this->fixture('conference');
-        $config['schema_version'] = 4;
+        $config['schema_version'] = 3;
 
         $this->expectException(InvalidDescriptor::class);
-        $this->expectExceptionMessage('schema_version [4]');
+        $this->expectExceptionMessage('schema_version [3]');
 
         $this->descriptor($config);
     }
@@ -355,10 +355,9 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->descriptor($config);
     }
 
-    public function test_a_version_2_descriptor_fails_with_one_error_listing_every_removed_key(): void
+    public function test_a_current_descriptor_with_keys_from_earlier_schemas_fails_with_one_error_listing_them_all(): void
     {
         $config = $this->fixture('conference');
-        $config['schema_version'] = 2;
         $config['search']['index'] = ['path' => 'index/default'];
         $config['search']['index_lookup_pages'] = 5;
         $config['search']['match_strategy'] = 'index_fulltext';
@@ -372,7 +371,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
 
         try {
             $this->descriptor($config);
-            $this->fail('A version 2 descriptor must not load.');
+            $this->fail('A descriptor with removed keys must not load.');
         } catch (InvalidDescriptor $e) {
             foreach ([
                 'search.index.path', 'search.index_lookup_pages', 'search.match_strategy', 'content_types.talk.index_bundle', 'content_types.talk.index_fields',

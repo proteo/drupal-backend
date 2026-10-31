@@ -66,7 +66,7 @@ return [
     */
 
     // Bumped when the descriptor format changes incompatibly; boot fails on a mismatch.
-    'schema_version' => 3,
+    'schema_version' => 2,
 
     // name => one Drupal backend. Every content type belongs to exactly one.
     'sources' => [

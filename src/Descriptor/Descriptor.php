@@ -9,7 +9,7 @@ use InvalidArgumentException;
  */
 final readonly class Descriptor
 {
-    public const int SCHEMA_VERSION = 3;
+    public const int SCHEMA_VERSION = 2;
 
     /**
      * @param  array<string, Source>  $sources

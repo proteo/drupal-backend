@@ -113,7 +113,7 @@ final class RemovedKeys
                     }
 
                     foreach ((array) ($filter['fields'] ?? []) as $parameter => $field) {
-                        // Schema 2 also accepted a bare string: the index column.
+                        // Earlier descriptors also accepted a bare string: the index column.
                         if (is_string($field) || (is_array($field) && array_key_exists('index', $field))) {
                             $report('boolean.index', "content_types.$key.$at.$name.fields.$parameter".(is_string($field) ? '' : '.index'));
                         }
