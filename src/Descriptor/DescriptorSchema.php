@@ -97,6 +97,7 @@ final class DescriptorSchema
             'includes' => ['*' => true],
             'search' => [
                 'enabled' => true,
+                'title_attribute' => true,
                 'sorts' => ['*' => true],
                 'filters' => ['*' => [
                     'type' => true, 'relation' => true, 'native_path' => true, 'first_year' => true,
@@ -107,7 +108,6 @@ final class DescriptorSchema
                 'suggest_subtitle' => true,
             ],
             'conditions' => ['*' => ['attribute' => true, 'operator' => true, 'value' => true, 'filterable' => true]],
-            'title_attribute' => true,
             'referenced_by' => ['*' => true],
             'optional' => true,
             'seo' => ['title' => true, 'description' => true, 'image' => true, 'author' => true],

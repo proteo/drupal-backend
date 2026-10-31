@@ -106,7 +106,7 @@ class ContentFetcher
     public function options(string $contentType): array
     {
         $type = $this->descriptor->contentType($contentType);
-        $field = $type->titleAttribute ?? throw new LogicException("Content type [$contentType] declares no title_attribute.");
+        $field = $type->titleAttribute ?? throw new LogicException("Content type [$contentType] declares no search.title_attribute.");
         $drupal = $this->drupalFor($type);
         $options = [];
 

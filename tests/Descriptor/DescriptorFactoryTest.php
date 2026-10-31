@@ -333,6 +333,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $config = $this->fixture('conference');
         $config['content_types']['speaker']['per_page'] = 20;
         $config['content_types']['talk']['term_fields'] = ['title' => 5];
+        $config['content_types']['topic']['title_attribute'] = 'name';
 
         try {
             $this->descriptor($config);
@@ -340,6 +341,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         } catch (InvalidDescriptor $e) {
             $this->assertStringContainsString('content_types.speaker.per_page: move it to `listing.per_page`', $e->getMessage());
             $this->assertStringContainsString('content_types.talk.term_fields: move it to `search.term_fields`', $e->getMessage());
+            $this->assertStringContainsString('content_types.topic.title_attribute: move it to `search.title_attribute`', $e->getMessage());
         }
     }
 
@@ -381,7 +383,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
             }
 
             $this->assertStringContainsString('proteo/drupal-search-api', $e->getMessage());
-            $this->assertStringContainsString('rename it `title_attribute`', $e->getMessage());
+            $this->assertStringContainsString('rename it `search.title_attribute`', $e->getMessage());
         }
     }
 

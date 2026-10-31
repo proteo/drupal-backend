@@ -85,12 +85,12 @@ return [
             'listing' => [
                 'path' => '/workshops',
             ],
-            'title_attribute' => 'title',
             'fields' => [
                 'title' => ['source' => 'title', 'required' => true],
                 'level' => ['source' => 'level'],
             ],
             'search' => [
+                'title_attribute' => 'title',
                 'filters' => [
                     'level' => ['type' => 'equals', 'relation' => 'levels', 'native_path' => 'level.id'],
                 ],
@@ -109,6 +109,7 @@ return [
             'alias_prefix' => '',
             'search' => [
                 'enabled' => false,
+                'title_attribute' => 'title',
             ],
             'listing' => [
                 'path' => '/speakers',
@@ -116,7 +117,6 @@ return [
                 'default_sort' => 'title',
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
-            'title_attribute' => 'title',
             'fields' => [
                 'name' => ['source' => 'title', 'required' => true],
                 'bio' => ['source' => 'bio', 'type' => 'html'],
@@ -130,6 +130,7 @@ return [
             'bundle' => 'topic',
             'search' => [
                 'enabled' => true,
+                'title_attribute' => 'name',
             ],
             'listing' => [
                 'path' => '/topics',
@@ -137,7 +138,6 @@ return [
                 'default_sort' => 'name',
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
-            'title_attribute' => 'name',
             'fields' => [
                 'name' => ['source' => 'name', 'required' => true],
                 'talk_count' => ['source' => 'talk_count', 'type' => 'integer'],
@@ -151,9 +151,9 @@ return [
             'collection_path' => 'taxonomy_term/track',
             'search' => [
                 'enabled' => true,
+                'title_attribute' => 'name',
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
-            'title_attribute' => 'name',
             'fields' => [
                 'name' => ['source' => 'name', 'required' => true],
                 'talk_count' => ['source' => 'talk_count', 'type' => 'integer'],

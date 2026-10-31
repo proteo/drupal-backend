@@ -311,7 +311,7 @@ class DescriptorValidator
                     $problems[] = "$at.relation: an equals filter compares against a content relation, got [".($filter->relation ?? '').'].';
                 } elseif ($descriptor->search->enabled && $type->searchable && ($target = $descriptor->contentTypes[$relation->to] ?? null) !== null && $target->titleAttribute === null) {
                     // The choices of the filter are the target's entries, listed by their title.
-                    $problems[] = "content_types.$target->key.title_attribute: required to offer the choices of filter [$filter->key].";
+                    $problems[] = "content_types.$target->key.search.title_attribute: required to offer the choices of filter [$filter->key].";
                 }
                 if ($filter->nativePath === null) {
                     $problems[] = "$at.native_path: an equals filter needs the filter path on the native collection.";

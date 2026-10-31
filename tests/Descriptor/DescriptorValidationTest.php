@@ -381,17 +381,17 @@ class DescriptorValidationTest extends DescriptorTestCase
     {
         $config = $this->fixture('conference');
         $config['search']['tabs'] = ['talk'];
-        unset($config['content_types']['topic']['title_attribute']);
+        unset($config['content_types']['topic']['search']['title_attribute']);
 
-        $this->assertProblem('content_types.topic.title_attribute: required to offer the choices of filter [topic]', $config);
+        $this->assertProblem('content_types.topic.search.title_attribute: required to offer the choices of filter [topic]', $config);
     }
 
     public function test_a_facet_in_the_tabs_needs_an_title_attribute(): void
     {
         $config = $this->fixture('conference');
-        unset($config['content_types']['speaker']['title_attribute']);
+        unset($config['content_types']['speaker']['search']['title_attribute']);
 
-        $this->assertProblem('content_types.speaker.title_attribute', $config);
+        $this->assertProblem('content_types.speaker.search.title_attribute', $config);
     }
 
     public function test_the_suggestion_subtitle_must_be_a_content_relation(): void

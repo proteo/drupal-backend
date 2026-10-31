@@ -21,7 +21,7 @@ final class RemovedKeys
     private const array LISTING_KEYS = ['listing_path', 'per_page', 'default_sort'];
 
     /** Content type keys moved under `search`. */
-    private const array SEARCH_KEYS = ['searchable', 'sorts', 'filters', 'term_fields', 'related_term_fields', 'suggest_subtitle'];
+    private const array SEARCH_KEYS = ['searchable', 'title_attribute', 'sorts', 'filters', 'term_fields', 'related_term_fields', 'suggest_subtitle'];
 
     private const string EXTENSION = 'the `proteo/drupal-search-api` package';
 
@@ -40,7 +40,7 @@ final class RemovedKeys
         'index_field' => 'give the filter a `native_path`; the index column goes under `filters.<key>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
         'boolean.index' => 'keep `native` only; the index column goes under `filters.<key>.<parameter>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
         'condition.index' => 'drop it; the index column goes under `conditions.<attribute>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
-        'index_title_field' => 'rename it `title_attribute`',
+        'index_title_field' => 'rename it `search.title_attribute`',
         'entity' => 'drop it: the Entity class is found by name from `entity_type` and `bundle`, e.g. `App\\Content\\Book` for `node/book`',
         'native_collection' => 'rename it `collection_path` and give the full path under `jsonapi_path`, e.g. `taxonomy_term/track` for `track`; drop it when that is `{entity_type}/{bundle}`',
         'related' => 'drop it and pass `:criteria`, `:types`, `:limit` and `:order` to `<x-drupal::related>`, or build a `RelatedRequest` at the call site',
@@ -48,6 +48,7 @@ final class RemovedKeys
         'per_page' => 'move it to `listing.per_page`',
         'default_sort' => 'move it to `listing.default_sort`',
         'searchable' => 'move it to `search.enabled`',
+        'title_attribute' => 'move it to `search.title_attribute`',
         'sorts' => 'move it to `search.sorts`',
         'filters' => 'move it to `search.filters`',
         'term_fields' => 'move it to `search.term_fields`',

@@ -161,7 +161,7 @@ class DescriptorFactory
             sorts: array_map('strval', $this->map($search, 'sorts')),
             searchable: $searchable,
             conditions: $conditions,
-            titleAttribute: isset($data['title_attribute']) ? (string) $data['title_attribute'] : null,
+            titleAttribute: isset($search['title_attribute']) ? (string) $search['title_attribute'] : null,
             defaultSort: isset($listing['default_sort']) ? (string) $listing['default_sort'] : null,
             perPage: isset($listing['per_page']) ? (int) $listing['per_page'] : null,
             termFields: array_key_exists('term_fields', $search)
@@ -187,7 +187,9 @@ class DescriptorFactory
      */
     private function defaultTitleAttribute(array $data, string $entityType): string
     {
-        return (string) ($data['title_attribute'] ?? $this->map($this->map($data, 'search'), 'sorts')['title'] ?? ($entityType === 'node' ? 'title' : 'name'));
+        $search = $this->map($data, 'search');
+
+        return (string) ($search['title_attribute'] ?? $this->map($search, 'sorts')['title'] ?? ($entityType === 'node' ? 'title' : 'name'));
     }
 
     /**
