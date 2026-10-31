@@ -128,11 +128,11 @@ return [
             ],
         ],
 
-        // The native collection differs from the bundle.
+        // The native collection differs from the default {entity_type}/{bundle}.
         'track' => [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'tracks',
-            'native_collection' => 'track',
+            'native_collection' => 'taxonomy_term/track',
             'searchable' => true,
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'title_attribute' => 'name',

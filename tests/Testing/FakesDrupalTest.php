@@ -152,7 +152,7 @@ class FakesDrupalTest extends DescriptorTestCase
 
         $path = (new DrupalClient($source->baseUrl, $source->jsonapiPath, retries: 0))->resolvePath('/track/africa');
 
-        $this->assertSame('taxonomy_term/tracks/uuid-1', $path->endpoint);
+        $this->assertSame('taxonomy_term/track/uuid-1', $path->endpoint);
         $this->assertSame('taxonomy_term--tracks', $path->resourceName);
         $this->assertSame('tracks', $path->bundle);
     }

@@ -101,12 +101,8 @@ class ContractGenerator
             "## Content type `$type->key`",
             '',
             "- Role: {$type->role->value}, Source `$type->source`",
-            "- Resource type `{$type->resourceType()}` at `{$type->resourcePath()}`",
+            "- Resource type `{$type->resourceType()}` at `$type->nativeCollection`",
         ];
-
-        if ($type->nativeCollection !== $type->bundle) {
-            $lines[] = "- Native collection `$type->nativeCollection`";
-        }
 
         if ($type->fields !== []) {
             $lines[] = '';

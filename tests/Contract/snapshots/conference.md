@@ -106,8 +106,7 @@ Native search (the collection must accept these, `drupal:validate` probes each):
 ## Content type `track`
 
 - Role: facet, Source `default`
-- Resource type `taxonomy_term--tracks` at `taxonomy_term/tracks`
-- Native collection `track`
+- Resource type `taxonomy_term--tracks` at `taxonomy_term/track`
 
 | Field | Drupal path | Type | Required |
 | --- | --- | --- | --- |
@@ -164,7 +163,6 @@ Native search (the collection must accept these, `drupal:validate` probes each):
 
 - Role: reference, Source `reviews`
 - Resource type `node--article` at `node/article`
-- Native collection `node/article`
 
 | Field | Drupal path | Type | Required |
 | --- | --- | --- | --- |

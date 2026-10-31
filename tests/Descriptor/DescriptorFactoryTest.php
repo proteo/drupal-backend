@@ -19,7 +19,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertSame(['default', 'reviews'], array_keys($descriptor->sources));
         $this->assertSame(Role::Primary, $talk->role);
         $this->assertSame('node--talk', $talk->resourceType());
-        $this->assertSame('node/talk', $talk->resourcePath());
+        $this->assertSame('node/talk', $talk->nativeCollection);
         $this->assertSame(FieldType::Date, $talk->fields['date']->type);
         $this->assertTrue($talk->fields['title']->required);
         $this->assertSame('resource', $talk->relations['slide_resources']->to);
@@ -40,14 +40,14 @@ class DescriptorFactoryTest extends DescriptorTestCase
 
         $track = $descriptor->contentType('track');
         $this->assertSame('taxonomy_term--tracks', $track->resourceType());
-        $this->assertSame('track', $track->nativeCollection);
+        $this->assertSame('taxonomy_term/track', $track->nativeCollection);
         $this->assertSame('track', $track->urlPrefix);
         $this->assertSame('track', $track->aliasPrefix);
         $this->assertFalse($track->hasListing());
         $this->assertSame('default', $track->source);
 
         $topic = $descriptor->contentType('topic');
-        $this->assertSame('topic', $topic->nativeCollection);
+        $this->assertSame('taxonomy_term/topic', $topic->nativeCollection);
         $this->assertTrue($topic->hasListing());
     }
 
@@ -248,16 +248,17 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertFalse($descriptor->contentType('topic')->searchable);
     }
 
-    public function test_resource_path_replaces_the_derived_json_api_path(): void
+    public function test_native_collection_replaces_the_derived_json_api_path(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['talk']['resource_path'] = '/sessions/talk/';
+        $config['content_types']['talk']['native_collection'] = '/sessions/talk/';
+        $config['content_types']['topic']['native_collection'] = '';
 
         $descriptor = $this->descriptor($config);
 
-        $this->assertSame('sessions/talk', $descriptor->contentType('talk')->resourcePath());
+        $this->assertSame('sessions/talk', $descriptor->contentType('talk')->nativeCollection);
         $this->assertSame('node--talk', $descriptor->contentType('talk')->resourceType());
-        $this->assertSame('taxonomy_term/tracks', $descriptor->contentType('track')->resourcePath());
+        $this->assertSame('taxonomy_term/topic', $descriptor->contentType('topic')->nativeCollection);
     }
 
     public function test_only_types_with_an_alias_or_an_opt_in_are_served(): void

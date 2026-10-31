@@ -8,6 +8,7 @@ namespace Proteo\DrupalBackend\Descriptor;
 final readonly class ContentType
 {
     /**
+     * @param  string  $nativeCollection  Path of the JSON:API resource under `jsonapi_path`, e.g. "node/talk". Every collection and item request goes here.
      * @param  array<string, Field>  $fields
      * @param  array<string, Relation>  $relations
      * @param  array<string, list<string>>  $includes  Relation names per context (`item`, `listing`).
@@ -55,7 +56,6 @@ final readonly class ContentType
         public bool $served = true,
         public ?string $decorator = null,
         public array $dottedIncludes = [],
-        public ?string $resourcePathOverride = null,
     ) {}
 
     /**
@@ -64,15 +64,6 @@ final readonly class ContentType
     public function resourceType(): string
     {
         return $this->entityType.'--'.$this->bundle;
-    }
-
-    /**
-     * Path under the JSON:API root, e.g. "node/talk"; the `resource_path` key replaces it when
-     * Drupal renames the resource, e.g. with JSON:API Extras.
-     */
-    public function resourcePath(): string
-    {
-        return $this->resourcePathOverride ?? $this->entityType.'/'.$this->bundle;
     }
 
     /**

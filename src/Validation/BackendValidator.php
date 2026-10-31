@@ -288,13 +288,13 @@ class BackendValidator
             $results[] = new CheckResult(CheckStatus::Pass, $type->key, 'Resource type', $type->resourceType(), 'listed');
 
             // JSON:API Extras can move a resource without renaming its type, so the index href is the proof.
-            $expected = $source->jsonapiPath.'/'.$type->resourcePath();
+            $expected = $source->jsonapiPath.'/'.$type->nativeCollection;
             $href = $links[$type->resourceType()]['href'] ?? null;
             $actual = is_string($href) ? rtrim((string) parse_url($href, PHP_URL_PATH), '/') : null;
 
             $results[] = $actual === $expected
                 ? new CheckResult(CheckStatus::Pass, $type->key, 'Resource path', $expected, 'matches')
-                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource path', $expected, $actual ?? 'no href', "Set `resource_path` on content type `$type->key` to the path Drupal serves, relative to `jsonapi_path`.");
+                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource path', $expected, $actual ?? 'no href', "Set `native_collection` on content type `$type->key` to the path Drupal serves, relative to `jsonapi_path`.");
         }
 
         return $results;

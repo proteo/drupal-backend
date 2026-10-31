@@ -86,7 +86,6 @@ final class DescriptorSchema
             'source' => true,
             'native_collection' => true,
             'url_prefix' => true,
-            'resource_path' => true,
             'alias_prefix' => true,
             'listing_path' => true,
             'per_page' => true,

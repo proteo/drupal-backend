@@ -150,7 +150,7 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
 
         try {
-            $response = $this->drupalFor($type)->item($type->resourcePath(), $uuid);
+            $response = $this->drupalFor($type)->item($type->nativeCollection, $uuid);
         } catch (DrupalNotFound) {
             return null;
         } catch (DrupalUnavailable|DrupalBadResponse $e) {

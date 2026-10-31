@@ -28,6 +28,14 @@ class DescriptorSchemaTest extends TestCase
         ], DescriptorSchema::unknownKeys($config));
     }
 
+    public function test_resource_path_is_unknown_now_that_native_collection_holds_the_path(): void
+    {
+        $config = require __DIR__.'/../Fixtures/conference.php';
+        $config['content_types']['talk']['resource_path'] = 'node/talk';
+
+        $this->assertStringStartsWith('content_types.talk.resource_path: unknown key', DescriptorSchema::unknownKeys($config)[0] ?? '');
+    }
+
     public function test_user_chosen_names_are_not_unknown(): void
     {
         $config = ['sources' => ['anything' => ['base_url' => 'x']], 'content_types' => ['whatever' => ['fields' => ['any' => ['source' => 'a']]]]];

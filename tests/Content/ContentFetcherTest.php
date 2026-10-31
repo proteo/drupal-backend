@@ -94,7 +94,7 @@ class ContentFetcherTest extends DescriptorTestCase
 
         $this->assertCount(1, $listing->items);
         [$query] = $this->queries();
-        $this->assertSame('/jsonapi/talk', $query['_path']);
+        $this->assertSame('/jsonapi/node/talk', $query['_path']);
         $this->assertSame('-created', $query['sort']);
         $this->assertSame('15', $query['page']['limit']);
         $this->assertSame('15', $query['page']['offset']);
@@ -162,7 +162,7 @@ class ContentFetcherTest extends DescriptorTestCase
         ]])]);
 
         $this->assertSame(['t1' => 'Africa & Asia', 't2' => 'zebra'], $this->fetcher()->options('track'));
-        $this->assertSame('/jsonapi/track', $this->queries()[0]['_path']);
+        $this->assertSame('/jsonapi/taxonomy_term/track', $this->queries()[0]['_path']);
     }
 
     public function test_a_reference_is_fetched_from_its_own_source(): void

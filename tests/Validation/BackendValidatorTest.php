@@ -91,7 +91,7 @@ class BackendValidatorTest extends DescriptorTestCase
             if ($path === $source->jsonapiPath) {
                 $types = array_filter($this->descriptor->contentTypes, fn (ContentType $t): bool => $t->source === $source->name);
 
-                return ['links' => ['self' => ['href' => $url]] + array_combine(array_map(fn (ContentType $t): string => $t->resourceType(), $types), array_map(fn (ContentType $t): array => ['href' => $url.'/'.$t->resourcePath()], $types))];
+                return ['links' => ['self' => ['href' => $url]] + array_combine(array_map(fn (ContentType $t): string => $t->resourceType(), $types), array_map(fn (ContentType $t): array => ['href' => $url.'/'.$t->nativeCollection], $types))];
             }
         }
 
@@ -206,14 +206,14 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->assertStringContainsString('contract section', (string) $result->hint);
     }
 
-    public function test_resource_path_must_match_where_drupal_lists_the_resource(): void
+    public function test_native_collection_must_match_where_drupal_lists_the_resource(): void
     {
         $this->backend();
         $this->assertStatus(CheckStatus::Pass, 'talk', 'Resource path');
 
         $this->backend(['=https://drupal.test/jsonapi' => Http::response(['links' => ['node--talk' => ['href' => 'https://drupal.test/jsonapi/sessions/talk']]])]);
         $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Resource path');
-        $this->assertStringContainsString('resource_path', (string) $result->hint);
+        $this->assertStringContainsString('native_collection', (string) $result->hint);
     }
 
     public function test_item_fetch_passes_warns_on_an_empty_collection_and_fails_on_an_error(): void
@@ -221,10 +221,10 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->backend();
         $this->assertStatus(CheckStatus::Pass, 'talk', 'Fields');
 
-        $this->backend(['drupal.test/jsonapi/talk' => Http::response(['data' => []])]);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response(['data' => []])]);
         $this->assertStatus(CheckStatus::Warn, 'talk', 'Item fetch');
 
-        $this->backend(['drupal.test/jsonapi/talk' => Http::response('', 400)]);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response('', 400)]);
         $this->assertStatus(CheckStatus::Fail, 'talk', 'Item fetch');
     }
 
@@ -232,7 +232,7 @@ class BackendValidatorTest extends DescriptorTestCase
     {
         $document = $this->fakeCollection('talk', 1);
         unset($document['data'][0]['attributes']['short_description']);
-        $this->backend(['drupal.test/jsonapi/talk' => Http::response($document)]);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response($document)]);
 
         $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Fields');
 
@@ -243,13 +243,13 @@ class BackendValidatorTest extends DescriptorTestCase
     {
         $document = $this->fakeCollection('talk', 1);
         unset($document['data'][0]['relationships']['topic']);
-        $this->backend(['drupal.test/jsonapi/talk' => Http::response($document)]);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response($document)]);
         $this->assertStatus(CheckStatus::Fail, 'talk', 'Relationships');
 
         $this->useFixture('article');
         $document = $this->fakeCollection('article', 1);
         unset($document['data'][0]['relationships']['field_topic']);
-        $this->backend(['cms.test/jsonapi/article' => Http::response($document)]);
+        $this->backend(['cms.test/jsonapi/node/article' => Http::response($document)]);
         $this->assertStatus(CheckStatus::Warn, 'article', 'Relationships');
     }
 
