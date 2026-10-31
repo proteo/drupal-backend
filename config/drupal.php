@@ -149,10 +149,17 @@ return [
             ],
             'sorts' => ['newest' => '-created', 'oldest' => 'created', 'title' => 'title'],
             'suggest_subtitle' => 'authors',
-            // Search weighting algorithm. A word in the title counts the most; related names score once per each item
-            // that matched through them.
-            'term_fields' => ['title' => 5, 'description.value' => 1],
-            'related_term_fields' => ['author.title' => 3, 'category.name' => 2],
+            // Search relevance, as Drupal attribute path => weight. Used only when `search.enabled` is on and
+            // the type is searchable; Drupal must allow `CONTAINS` filtering on every path listed here.
+            // - `term_fields`: this item's own attributes. Each typed word found in one adds that field's weight,
+            //   so a word in the title outranks one in the description. Defaults to the title attribute with weight 1.
+            // - `related_term_fields`: `{via}.{attribute}` paths through a relation. Each one is an extra request
+            //   to Drupal, and its weight is added once to every item it matched, e.g. a book whose author's name
+            //   matches. Defaults to none.
+            // Run `php artisan drupal:contract` to list the filters Drupal must allow, and `drupal:validate` to
+            // check them against a live backend.
+            'term_fields' => ['field_title' => 5, 'field_short_description.value' => 1],
+            'related_term_fields' => ['field_author.title' => 3, 'field_category.name' => 2],
         ],
 
         // Referenced by the book's `authors` relation; a content type of its own so it has pages too.
