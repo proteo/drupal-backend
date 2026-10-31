@@ -8,7 +8,7 @@ namespace Proteo\DrupalBackend\Descriptor;
 final readonly class ContentType
 {
     /**
-     * @param  string  $nativeCollection  Path of the JSON:API resource under `jsonapi_path`, e.g. "node/talk". Every collection and item request goes here.
+     * @param  string  $collectionPath  Path of the JSON:API resource under `jsonapi_path`, e.g. "node/talk". Every collection and item request goes here.
      * @param  array<string, Field>  $fields
      * @param  array<string, Relation>  $relations
      * @param  array<string, list<string>>  $includes  Relation names per context (`item`, `listing`).
@@ -31,7 +31,7 @@ final readonly class ContentType
         public string $source,
         public string $entityType,
         public string $bundle,
-        public string $nativeCollection,
+        public string $collectionPath,
         public string $urlPrefix,
         public string $aliasPrefix,
         public ?string $listingPath = null,

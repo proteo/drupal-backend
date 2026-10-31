@@ -84,7 +84,7 @@ final class DescriptorSchema
             'entity_type' => true,
             'bundle' => true,
             'source' => true,
-            'native_collection' => true,
+            'collection_path' => true,
             'url_prefix' => true,
             'alias_prefix' => true,
             'listing_path' => true,

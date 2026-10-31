@@ -91,7 +91,7 @@ class BackendValidatorTest extends DescriptorTestCase
             if ($path === $source->jsonapiPath) {
                 $types = array_filter($this->descriptor->contentTypes, fn (ContentType $t): bool => $t->source === $source->name);
 
-                return ['links' => ['self' => ['href' => $url]] + array_combine(array_map(fn (ContentType $t): string => $t->resourceType(), $types), array_map(fn (ContentType $t): array => ['href' => $url.'/'.$t->nativeCollection], $types))];
+                return ['links' => ['self' => ['href' => $url]] + array_combine(array_map(fn (ContentType $t): string => $t->resourceType(), $types), array_map(fn (ContentType $t): array => ['href' => $url.'/'.$t->collectionPath], $types))];
             }
         }
 
@@ -103,7 +103,7 @@ class BackendValidatorTest extends DescriptorTestCase
         }
 
         foreach ($this->descriptor->contentTypes as $type) {
-            if (str_ends_with($path, $this->descriptor->source($type->source)->jsonapiPath.'/'.$type->nativeCollection)) {
+            if (str_ends_with($path, $this->descriptor->source($type->source)->jsonapiPath.'/'.$type->collectionPath)) {
                 return $this->fakeCollection($type->key, 1);
             }
         }
@@ -206,14 +206,14 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->assertStringContainsString('contract section', (string) $result->hint);
     }
 
-    public function test_native_collection_must_match_where_drupal_lists_the_resource(): void
+    public function test_collection_path_must_match_where_drupal_lists_the_resource(): void
     {
         $this->backend();
         $this->assertStatus(CheckStatus::Pass, 'talk', 'Resource path');
 
         $this->backend(['=https://drupal.test/jsonapi' => Http::response(['links' => ['node--talk' => ['href' => 'https://drupal.test/jsonapi/sessions/talk']]])]);
         $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Resource path');
-        $this->assertStringContainsString('native_collection', (string) $result->hint);
+        $this->assertStringContainsString('collection_path', (string) $result->hint);
     }
 
     public function test_item_fetch_passes_warns_on_an_empty_collection_and_fails_on_an_error(): void

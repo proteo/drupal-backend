@@ -91,7 +91,7 @@ class SuggestionFetcher
 
         $query['fields['.$type->resourceType().']'] = implode(',', $fields);
 
-        return new CollectionRequest($type->nativeCollection, $query, $this->descriptor->search->suggestionLimit);
+        return new CollectionRequest($type->collectionPath, $query, $this->descriptor->search->suggestionLimit);
     }
 
     /**

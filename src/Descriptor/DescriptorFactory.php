@@ -146,8 +146,8 @@ class DescriptorFactory
             entityType: $entityType,
             bundle: $bundle,
             // Defaults to JSON:API's own path; JSON:API Extras may move the resource.
-            nativeCollection: isset($data['native_collection']) && trim((string) $data['native_collection'], '/') !== ''
-                ? trim((string) $data['native_collection'], '/')
+            collectionPath: isset($data['collection_path']) && trim((string) $data['collection_path'], '/') !== ''
+                ? trim((string) $data['collection_path'], '/')
                 : $entityType.'/'.$bundle,
             urlPrefix: trim((string) ($data['url_prefix'] ?? $key), '/'),
             aliasPrefix: trim((string) ($data['alias_prefix'] ?? $key), '/'),

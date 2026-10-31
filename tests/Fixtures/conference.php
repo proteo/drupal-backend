@@ -132,7 +132,7 @@ return [
         'track' => [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'tracks',
-            'native_collection' => 'taxonomy_term/track',
+            'collection_path' => 'taxonomy_term/track',
             'searchable' => true,
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'title_attribute' => 'name',
@@ -184,7 +184,7 @@ return [
             'source' => 'reviews',
             'entity_type' => 'node',
             'bundle' => 'article',
-            'native_collection' => 'node/article',
+            'collection_path' => 'node/article',
             'referenced_by' => ['talk' => 'review_id'],
             'fields' => [
                 'title' => ['source' => 'title', 'required' => true],

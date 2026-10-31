@@ -101,7 +101,7 @@ trait FakesDrupal
             'resolved' => $source->baseUrl.'/'.$type->key,
             'entity' => ['type' => $type->entityType, 'bundle' => $type->bundle, 'id' => $uuid],
             'jsonapi' => [
-                'individual' => $source->baseUrl.$source->jsonapiPath.'/'.$type->nativeCollection.'/'.$uuid,
+                'individual' => $source->baseUrl.$source->jsonapiPath.'/'.$type->collectionPath.'/'.$uuid,
                 'resourceName' => $type->resourceType(),
             ],
         ];

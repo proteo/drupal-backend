@@ -13,7 +13,7 @@ final class RemovedKeys
     public const array ENFORCED = [
         'facet_of', 'count_field', 'any_flag', 'link',
         'search.index', 'search.index_lookup_pages', 'search.match_strategy', 'match_strategy', 'index_bundle', 'index_fields',
-        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity',
+        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity', 'native_collection',
     ];
 
     private const string EXTENSION = 'the `proteo/drupal-search-api` package';
@@ -35,6 +35,7 @@ final class RemovedKeys
         'condition.index' => 'drop it; the index column goes under `conditions.<attribute>` in `config/drupal-search-api.php` ('.self::EXTENSION.')',
         'index_title_field' => 'rename it `title_attribute`',
         'entity' => 'drop it: the Entity class is found by name from `entity_type` and `bundle`, e.g. `App\\Content\\Book` for `node/book`',
+        'native_collection' => 'rename it `collection_path` and give the full path under `jsonapi_path`, e.g. `taxonomy_term/track` for `track`; drop it when that is `{entity_type}/{bundle}`',
         'related' => 'drop it and pass `:criteria`, `:types`, `:limit` and `:order` to `<x-drupal::related>`, or build a `RelatedRequest` at the call site',
     ];
 
@@ -71,7 +72,7 @@ final class RemovedKeys
                 continue;
             }
 
-            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity'] as $name) {
+            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity', 'native_collection'] as $name) {
                 if (array_key_exists($name, $type)) {
                     $report($name, "content_types.$key.$name");
                 }

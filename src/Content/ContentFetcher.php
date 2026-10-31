@@ -84,7 +84,7 @@ class ContentFetcher
             $query['include'] = $include;
         }
 
-        $response = $this->drupalFor($type)->collection($type->nativeCollection, $query, $limit, $limit * (max(1, $page) - 1));
+        $response = $this->drupalFor($type)->collection($type->collectionPath, $query, $limit, $limit * (max(1, $page) - 1));
 
         $entities = collect($response->data())
             ->filter(fn (array $item): bool => $type->isVisible($item))
@@ -111,7 +111,7 @@ class ContentFetcher
         $options = [];
 
         for ($page = 0; count($options) < self::OPTIONS_CAP; $page++) {
-            $response = $drupal->collection($type->nativeCollection, ['sort' => $field] + $type->conditionQuery(), self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
+            $response = $drupal->collection($type->collectionPath, ['sort' => $field] + $type->conditionQuery(), self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
 
             foreach ($response->data() as $item) {
                 $id = $item['id'] ?? null;
@@ -150,7 +150,7 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
 
         try {
-            $response = $this->drupalFor($type)->item($type->nativeCollection, $uuid);
+            $response = $this->drupalFor($type)->item($type->collectionPath, $uuid);
         } catch (DrupalNotFound) {
             return null;
         } catch (DrupalUnavailable|DrupalBadResponse $e) {

@@ -102,7 +102,7 @@ return [
             // Path of this type's JSON:API resource under `jsonapi_path`, used for every listing, search and item
             // request. This is the default, {entity_type}/{bundle}; change it only if Drupal moves the resource,
             // i.e. with the "JSON:API Extras" module.
-            'native_collection' => 'node/book',
+            'collection_path' => 'node/book',
             'alias_prefix' => '',
             'listing_path' => '/books',
             'per_page' => 15,
@@ -141,7 +141,7 @@ return [
         'author' => [
             'entity_type' => 'node',
             'bundle' => 'author',
-            'native_collection' => 'node/author',
+            'collection_path' => 'node/author',
             'listing_path' => '/authors',
             'per_page' => 20,
             'default_sort' => 'title',
@@ -159,7 +159,7 @@ return [
         'category' => [
             'entity_type' => 'taxonomy_term',
             'bundle' => 'category',
-            'native_collection' => 'taxonomy_term/category',
+            'collection_path' => 'taxonomy_term/category',
             'searchable' => true,
             'listing_path' => '/categories',
             'per_page' => 20,

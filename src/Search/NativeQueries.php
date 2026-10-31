@@ -53,7 +53,7 @@ final readonly class NativeQueries
             $query['fields['.$type->resourceType().']'] = implode(',', array_filter([$type->titleAttribute(), ...$type->conditionAttributes()]));
         }
 
-        return new CollectionRequest($type->nativeCollection, $query, $limit ?? $this->config->nativeLimit, $offset);
+        return new CollectionRequest($type->collectionPath, $query, $limit ?? $this->config->nativeLimit, $offset);
     }
 
     /**

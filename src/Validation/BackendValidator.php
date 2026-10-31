@@ -216,7 +216,7 @@ class BackendValidator
     private function nativeProbe(DrupalClient $client, ContentType $type, string $check, array $query, string $hint): CheckResult
     {
         try {
-            $client->collection($type->nativeCollection, $query, 1);
+            $client->collection($type->collectionPath, $query, 1);
         } catch (DrupalBadResponse) {
             return new CheckResult(CheckStatus::Fail, $type->key, $check, 'accepted by the native collection', 'rejected', $hint);
         } catch (DrupalException $e) {
@@ -288,13 +288,13 @@ class BackendValidator
             $results[] = new CheckResult(CheckStatus::Pass, $type->key, 'Resource type', $type->resourceType(), 'listed');
 
             // JSON:API Extras can move a resource without renaming its type, so the index href is the proof.
-            $expected = $source->jsonapiPath.'/'.$type->nativeCollection;
+            $expected = $source->jsonapiPath.'/'.$type->collectionPath;
             $href = $links[$type->resourceType()]['href'] ?? null;
             $actual = is_string($href) ? rtrim((string) parse_url($href, PHP_URL_PATH), '/') : null;
 
             $results[] = $actual === $expected
                 ? new CheckResult(CheckStatus::Pass, $type->key, 'Resource path', $expected, 'matches')
-                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource path', $expected, $actual ?? 'no href', "Set `native_collection` on content type `$type->key` to the path Drupal serves, relative to `jsonapi_path`.");
+                : new CheckResult(CheckStatus::Fail, $type->key, 'Resource path', $expected, $actual ?? 'no href', "Set `collection_path` on content type `$type->key` to the path Drupal serves, relative to `jsonapi_path`.");
         }
 
         return $results;
@@ -317,9 +317,9 @@ class BackendValidator
             $query = $include === '' ? [] : ['include' => $include];
 
             try {
-                $response = $client->collection($type->nativeCollection, $query, 1);
+                $response = $client->collection($type->collectionPath, $query, 1);
             } catch (DrupalException $e) {
-                $results[] = new CheckResult(CheckStatus::Fail, $type->key, 'Item fetch', "`$type->nativeCollection` answers with includes `$include`", $this->describe($e), "Check the include paths and relationship names; contract section \"Content type `$type->key`\".");
+                $results[] = new CheckResult(CheckStatus::Fail, $type->key, 'Item fetch', "`$type->collectionPath` answers with includes `$include`", $this->describe($e), "Check the include paths and relationship names; contract section \"Content type `$type->key`\".");
 
                 continue;
             }

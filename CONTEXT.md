@@ -14,7 +14,7 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 - **Condition**: a rule a type's entities must satisfy to appear in lists, search and suggestions; it does not hide the item page.
 - **Decorator** / **Extra**: a per-type class computing extra values for a batch of entities / a value it adds, read with `extra()`; distinct from a Field.
 - **File**: a downloadable file behind a media or file entity (url, name, mime, size); distinct from an Image.
-- **Native collection**: a regular JSON:API collection for one content type, at `native_collection` under `jsonapi_path` (`{entity_type}/{bundle}` unless JSON:API Extras moved it). It matches partial words with `CONTAINS` but has no relevance and no total.
+- **Native collection**: a regular JSON:API collection for one content type, at `collection_path` under `jsonapi_path` (`{entity_type}/{bundle}` unless JSON:API Extras moved it). It matches partial words with `CONTAINS` but has no relevance and no total.
 - **Alias**: the Drupal path alias in the URL. It is the identity of a content item; other URL segments are not compared with the item's relations.
 - **Content generation**: one counter included in every cache key; bumping it invalidates all cached content (per Source, see ADR 0001).
 - **Fresh / stale window**: 5 min / 24 h by default (`drupal.cache.fresh` and `drupal.cache.stale`, shipped in the package's `config/drupal.php`). Inside the stale window a failed refresh keeps serving the stale copy.

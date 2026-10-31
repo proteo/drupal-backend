@@ -112,7 +112,7 @@ class NativeRelatedStrategy implements RelatedStrategy
             $query['sort'] = $sort;
         }
 
-        return new CollectionRequest($type->nativeCollection, $query, $this->descriptor->search->nativeLimit);
+        return new CollectionRequest($type->collectionPath, $query, $this->descriptor->search->nativeLimit);
     }
 
     /**

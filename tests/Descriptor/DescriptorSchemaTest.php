@@ -28,7 +28,7 @@ class DescriptorSchemaTest extends TestCase
         ], DescriptorSchema::unknownKeys($config));
     }
 
-    public function test_resource_path_is_unknown_now_that_native_collection_holds_the_path(): void
+    public function test_resource_path_is_unknown_now_that_collection_path_holds_it(): void
     {
         $config = require __DIR__.'/../Fixtures/conference.php';
         $config['content_types']['talk']['resource_path'] = 'node/talk';
