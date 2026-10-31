@@ -16,9 +16,11 @@ use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Console\DrupalContract;
 use Proteo\DrupalBackend\Console\FlushDrupalCache;
+use Proteo\DrupalBackend\Console\ScaffoldContentEntities;
 use Proteo\DrupalBackend\Console\ValidateDrupalBackend;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
+use Proteo\DrupalBackend\Content\EntityClassScaffolder;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Content\Related\NativeRelatedStrategy;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
@@ -84,6 +86,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         // Where a project keeps its Entity subclasses: App\Content, found by entity type and bundle.
         $this->app->singleton(EntityClassResolver::class, fn ($app) => new EntityClassResolver(rtrim($app->getNamespace(), '\\').'\\Content'));
         $this->app->singleton(EntityFactory::class);
+        $this->app->singleton(EntityClassScaffolder::class);
         $this->app->singleton(ContentMapper::class, fn ($app) => new ContentMapper(
             $app->make(Descriptor::class),
             $app->make(EntityFactory::class),
@@ -108,7 +111,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         $this->publishes([__DIR__.'/../config/drupal.php' => config_path('drupal.php')], 'drupal-backend-config');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([FlushDrupalCache::class, DrupalContract::class, ValidateDrupalBackend::class]);
+            $this->commands([FlushDrupalCache::class, DrupalContract::class, ValidateDrupalBackend::class, ScaffoldContentEntities::class]);
         }
 
         // Fail at boot, not on the first request, when the descriptor is broken.

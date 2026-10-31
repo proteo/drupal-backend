@@ -4,6 +4,10 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## 2.0.0 - 2026-10-30
 
+### Added
+
+- `drupal:scaffold-content-entities {type?*}` creates a starter Entity class for each declared content type (or the named ones) that has none, and never overwrites one. It writes `title()`, `plain{Field}()` for excerpts and a `F j, Y` method for dates, and leaves relation and boolean methods commented out.
+
 ### Changed
 
 - **Breaking:** one config file, `config/drupal.php`. The request and cache settings (`connect_timeout`, `timeout`, `retries`, `retry_delay_ms`, `cache`, `related`) now sit beside `schema_version`, `sources`, `content_types`, `search`, `routes`, `webhook` and `limits`. Only those settings are merged as defaults; the sample sources and content types are published, never merged.

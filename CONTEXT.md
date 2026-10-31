@@ -30,6 +30,7 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Relation**: a single or many link from one content type to another, loaded through an include path. Media chains end in an **Image field**.
 - **Filter** / **Sort**: frontend capabilities of a content type, declared against paths of the native collection (equals, year range, boolean).
 - **Entity**: the immutable object a view receives for one content item. Fields are read by their frontend names (an unknown name is an error, never empty); every Entity also has an id, a type, a path, a URL and any Extra a Decorator added. A project may supply its own subclass per content type to add presentation helpers.
+- **Entity class**: the project's own subclass of Entity for one content type, holding presentation helpers over its fields. Found by name, never named in the descriptor. Distinct from a Decorator, which adds values Drupal does not store and is named in the descriptor; one type may have both.
 - **Entity class resolution**: how a content type gets its Entity class, from its entity type and bundle alone, by name. The project's `Content` namespace is searched for the entity type's namespace first (`Paragraph\Page`), then for the bundle's class directly (`Page`); with neither, the base Entity is used. Nothing in the descriptor names the class.
 - **URL prefix**: the path segment the frontend serves a content type under.
 - **Alias prefix**: what is prepended to an alias before Drupal resolves it; may be empty. Independent of the URL prefix.

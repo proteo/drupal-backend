@@ -21,6 +21,14 @@ class EntityClassResolver
     public function __construct(private readonly string $namespace) {}
 
     /**
+     * Where the project keeps its Entity subclasses, without a trailing backslash.
+     */
+    public function namespace(): string
+    {
+        return $this->namespace;
+    }
+
+    /**
      * The class names looked up, most specific first.
      *
      * @return list<string>
