@@ -14,6 +14,9 @@ use Proteo\DrupalBackend\Http\Controllers\ContentPageController;
  * Registers the item and listing routes the descriptor implies:
  * `/{url_prefix}/{alias}` named `{key}`, `listing.path` named `{key}.index`, and
  * each Page's `routes` entry (slug => URL) named `page.{slug}`.
+ *
+ * Pages and listings are registered before item routes, and a catch-all
+ * `/{alias}` after every prefixed one, so none of them is shadowed.
  */
 class ContentRoutes
 {
@@ -41,20 +44,12 @@ class ContentRoutes
 
         $routes = $this->descriptor->routes;
 
-        $this->router->prefix($routes->prefix)->middleware([...$routes->middleware, 'throttle:content'])->group(function () use ($types, $pages, $routes): void {
-            foreach ($types as $type) {
-                if ($type->hasListing()) {
-                    $this->router->get($type->listingPath, ContentListingController::class)
-                        ->defaults('contentType', $type->key)
-                        ->name($type->key.'.index');
-                }
+        // Laravel takes the first route that matches, so fixed paths come before patterns, and an empty
+        // `url_prefix` (whose `{alias}` matches anything) comes last, whatever order the descriptor uses.
+        $items = $types;
+        uasort($items, fn (ContentType $a, ContentType $b): int => ($a->urlPrefix === '') <=> ($b->urlPrefix === ''));
 
-                $this->router->get(trim($type->urlPrefix.'/{alias}', '/'), ContentItemController::class)
-                    ->defaults('contentType', $type->key)
-                    ->where('alias', $routes->aliasPattern)
-                    ->name($type->key);
-            }
-
+        $this->router->prefix($routes->prefix)->middleware([...$routes->middleware, 'throttle:content'])->group(function () use ($types, $items, $pages, $routes): void {
             foreach ($pages as $type) {
                 foreach ($type->routes as $slug => $url) {
                     $this->router->get($url, ContentPageController::class)
@@ -62,6 +57,21 @@ class ContentRoutes
                         ->defaults('slug', (string) $slug)
                         ->name('page.'.$slug);
                 }
+            }
+
+            foreach ($types as $type) {
+                if ($type->hasListing()) {
+                    $this->router->get($type->listingPath, ContentListingController::class)
+                        ->defaults('contentType', $type->key)
+                        ->name($type->key.'.index');
+                }
+            }
+
+            foreach ($items as $type) {
+                $this->router->get(trim($type->urlPrefix.'/{alias}', '/'), ContentItemController::class)
+                    ->defaults('contentType', $type->key)
+                    ->where('alias', $routes->aliasPattern)
+                    ->name($type->key);
             }
         });
     }

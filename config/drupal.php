@@ -108,10 +108,11 @@ return [
             // This site's side: items are served at /{url_prefix}/{alias}. Defaults to the content type key.
             'url_prefix' => 'book',
             // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
-            // Defaults to the content type key; '' as here means /book/dune resolves the Drupal alias /dune.
-            // IMPORTANT NOTE: if `url_prefix` is left empty, it registers a catch-all /{alias} route that shadows
-            // every route registered after it. In such case, move the whole content type's entry to the end to prevent
-            // other URLs to fail with 404.
+            // Defaults to the content type key;
+            // IMPORTANT NOTE: an explicitely empty `url_prefix` registers a catch-all /{alias} route, which means
+            // `/book/dune` resolves the Drupal alias `/dune`. Catch-all routes are registered after pages (content
+            // types with role `page`), to prevent the route from shadowing every route registered after it, wherever
+            // the type sits in this list.
             'alias_prefix' => '',
             // frontend name => Drupal field.
             'fields' => [
