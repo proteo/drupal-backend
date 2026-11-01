@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
+use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
+use Proteo\DrupalBackend\Content\SystemPath;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorSchema;
@@ -305,7 +307,7 @@ class BackendValidator
      * field and relationship must be present in it.
      *
      * @param  array<string, ContentType>  $types
-     * @param  array<string, string>  $samples  Filled with content type key to a sample alias.
+     * @param  array<string, string>  $samples  Filled with content type key to a sample path, its alias or system path.
      * @return list<CheckResult>
      */
     private function contentTypes(DrupalClient $client, array $types, array &$samples): array
@@ -332,11 +334,50 @@ class BackendValidator
                 continue;
             }
 
-            if (is_string($item['attributes']['path'] ?? null) && $item['attributes']['path'] !== '') {
-                $samples[$type->key] = $item['attributes']['path'];
+            array_push($results, ...$this->path($type, $item, $samples), ...$this->shape($type, $item));
+        }
+
+        return $results;
+    }
+
+    /**
+     * The sample must carry a usable path, and an internal id when the type declares one.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, string>  $samples  Filled with the sample's path when it has one.
+     * @return list<CheckResult>
+     */
+    private function path(ContentType $type, array $item, array &$samples): array
+    {
+        if (! $type->hasAlias()) {
+            return [];
+        }
+
+        $contract = "contract section \"Content type `$type->key`\"";
+        $expected = "attribute `$type->pathSource`";
+        $internalIdSource = $type->internalIdSource();
+        $internalId = ItemPath::internalId($type, $item);
+        $results = [];
+
+        try {
+            $alias = ItemPath::alias($type, $item);
+            $path = $alias ?? ($internalId === null ? null : SystemPath::of($type, $internalId));
+
+            if ($path !== null) {
+                $samples[$type->key] = $path;
             }
 
-            array_push($results, ...$this->shape($type, $item));
+            $results[] = $alias === null && $internalIdSource === null
+                ? new CheckResult(CheckStatus::Fail, $type->key, 'Path', 'a path alias on the sample item', 'no alias', "Give the item an alias, or declare `fields.{$type->internalIdKey()}` and expose `drupal_internal__{$type->internalIdKey()}`; $contract.")
+                : new CheckResult(CheckStatus::Pass, $type->key, 'Path', $expected, 'ok');
+        } catch (DrupalBadResponse) {
+            $results[] = new CheckResult(CheckStatus::Fail, $type->key, 'Path', $expected, 'absent or malformed', "Expose the attribute as a string alias or core's `{alias, pid, langcode}` object, or fix `fields.path`; $contract.");
+        }
+
+        if ($internalIdSource !== null) {
+            $results[] = $internalId === null
+                ? new CheckResult(CheckStatus::Fail, $type->key, 'Internal id', "attribute `$internalIdSource`", 'absent or not a positive integer', "Expose `drupal_internal__{$type->internalIdKey()}` or fix `fields.{$type->internalIdKey()}`; $contract.")
+                : new CheckResult(CheckStatus::Pass, $type->key, 'Internal id', "attribute `$internalIdSource`", 'ok');
         }
 
         return $results;
@@ -382,7 +423,7 @@ class BackendValidator
     }
 
     /**
-     * Decoupled Router must turn a real alias into the right resource type and bundle.
+     * Decoupled Router must turn a real alias or system path into the right resource type and bundle.
      *
      * @param  array<string, string>  $samples
      * @return list<CheckResult>
@@ -406,7 +447,7 @@ class BackendValidator
 
         return [$resolved->resourceName === $type->resourceType() && $resolved->bundle === $type->bundle
             ? new CheckResult(CheckStatus::Pass, $scope, 'Decoupled Router', $type->resourceType(), 'resolved')
-            : new CheckResult(CheckStatus::Fail, $scope, 'Decoupled Router', $type->resourceType(), "$resolved->resourceName ($resolved->bundle)", 'The alias resolved to another resource type; check the content type declaration.')];
+            : new CheckResult(CheckStatus::Fail, $scope, 'Decoupled Router', $type->resourceType(), "$resolved->resourceName ($resolved->bundle)", 'The path resolved to another resource type; check the content type declaration.')];
     }
 
     /**

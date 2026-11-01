@@ -121,7 +121,7 @@ class ContentMapper
             $type->key,
             $id,
             // Only a type with an alias has a path; a paragraph or media entity has none.
-            $type->hasAlias() ? $this->nonEmpty($attributes['path'] ?? null, 'path', $resource) : null,
+            $type->hasAlias() ? ItemPath::resolve($type, $resource) : null,
             $values,
             $extras = $this->extrasOf($document),
         );

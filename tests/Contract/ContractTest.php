@@ -70,6 +70,38 @@ class ContractTest extends DescriptorTestCase
         $this->assertStringNotContainsString('Search API', $this->markdown($config));
     }
 
+    public function test_aliased_types_name_their_path_attribute_and_how_unaliased_items_fail(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['path'] = ['source' => 'talk_path'];
+
+        $markdown = $this->markdown($config);
+
+        $this->assertStringContainsString("## Content type `talk`\n\n- Role: primary, Source `default`\n- Resource type `node--talk` at `node/talk`\n- [ ] Path: attribute `talk_path` (string alias, or core's `{alias, pid, langcode}` object). Required.\n- Items without an alias fail with a bad response; declare `fields.nid` / `fields.tid` and expose `drupal_internal__nid` / `__tid` to serve them at their system path.", $markdown);
+    }
+
+    public function test_a_declared_internal_id_is_listed_instead_of_the_failure_note(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $config['content_types']['topic']['fields']['tid'] = ['source' => 'meta.tid'];
+
+        $markdown = $this->markdown($config);
+
+        $this->assertStringContainsString("- [ ] Path: attribute `path` (string alias, or core's `{alias, pid, langcode}` object). Required.\n- [ ] Internal id: attribute `drupal_internal__nid` (`drupal_internal__nid` / `__tid` exposed). Items without an alias are served at their system path.", $markdown);
+        $this->assertStringContainsString('- [ ] Internal id: attribute `meta.tid`', $markdown);
+    }
+
+    public function test_types_without_an_alias_have_no_path_lines(): void
+    {
+        $markdown = $this->markdown($this->fixture('conference'));
+        $section = substr($markdown, strpos($markdown, '## Content type `slides`'));
+        $section = substr($section, 0, strpos($section, '## Content type `resource`'));
+
+        $this->assertStringNotContainsString('Path:', $section);
+        $this->assertStringNotContainsString('without an alias', $section);
+    }
+
     public function test_the_command_prints_the_contract(): void
     {
         $this->app->instance(Descriptor::class, $this->descriptor($this->fixture('conference')));

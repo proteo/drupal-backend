@@ -117,6 +117,17 @@ class EntityTest extends DescriptorTestCase
         $this->assertSame(url('about'), $page->url());
     }
 
+    public function test_a_system_path_keeps_the_url_prefix_and_is_never_stripped_of_the_alias_prefix(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['alias_prefix'] = 'node';
+        $entities = new EntityFactory($this->descriptor($config));
+
+        $this->assertSame(url('talk/node/84'), $entities->make('talk', 'b1', '/node/84', ['title' => 'A talk'])->url());
+        $this->assertSame(url('topic/taxonomy/term/5'), $this->entities->make('topic', 'a1', '/taxonomy/term/5', ['name' => 'PHP'])->url());
+        $this->assertSame(url('node/3'), $this->entities->make('page', 'p1', '/node/3', ['title' => 'About'])->url());
+    }
+
     public function test_count_is_not_a_built_in_name(): void
     {
         $this->expectException(UnknownAttribute::class);

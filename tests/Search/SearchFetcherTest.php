@@ -170,7 +170,7 @@ class SearchFetcherTest extends DescriptorTestCase
         $config['content_types']['journal'] = [
             'entity_type' => 'node',
             'bundle' => 'journal',
-            'fields' => ['title' => ['source' => 'title', 'required' => true]],
+            'fields' => ['path' => ['source' => 'path'], 'title' => ['source' => 'title', 'required' => true]],
             'search' => ['filters' => ['peer' => ['type' => 'boolean', 'fields' => ['peer' => ['native' => 'peer_reviewed']]]]],
         ];
         $config['search']['tabs'] = ['talk', 'journal', 'topic'];

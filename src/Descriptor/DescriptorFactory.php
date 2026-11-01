@@ -122,8 +122,18 @@ class DescriptorFactory
         $searchable = (bool) ($search['enabled'] ?? $role === Role::Primary);
 
         $fields = [];
+        $reserved = [];
         foreach ($this->map($data, 'fields') as $name => $field) {
-            $fields[(string) $name] = $this->field((string) $name, $this->array($field, "$at.fields.$name"), "$at.fields.$name");
+            $field = $this->array($field, "$at.fields.$name");
+
+            // Reserved entries locate what every entity has, so they never become ordinary fields.
+            if (in_array((string) $name, ContentType::RESERVED_FIELDS, true)) {
+                $reserved[(string) $name] = $this->reservedField($field, "$at.fields.$name");
+
+                continue;
+            }
+
+            $fields[(string) $name] = $this->field((string) $name, $field, "$at.fields.$name");
         }
 
         $relations = [];
@@ -176,6 +186,8 @@ class DescriptorFactory
             suggestSubtitle: isset($search['suggest_subtitle']) ? (string) $search['suggest_subtitle'] : null,
             dottedIncludes: $this->dottedIncludes($relations, $this->map($data, 'includes'), $rawTypes, $at),
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
+            pathSource: $reserved['path'] ?? null,
+            internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
             served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['url_prefix']) || isset($listing['path'])),
         );
     }
@@ -217,6 +229,20 @@ class DescriptorFactory
             required: (bool) ($data['required'] ?? false),
             length: isset($data['length']) ? (int) $data['length'] : null,
         );
+    }
+
+    /**
+     * A reserved `fields` entry: only its `source`.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function reservedField(array $data, string $at): string
+    {
+        if (($extra = array_diff(array_keys($data), ['source'])) !== []) {
+            throw InvalidDescriptor::because($at, 'only [source] is allowed here, got ['.implode(', ', $extra).']');
+        }
+
+        return $this->string($data, 'source', $at);
     }
 
     /**

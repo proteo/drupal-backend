@@ -16,6 +16,7 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 - **File**: a downloadable file behind a media or file entity (url, name, mime, size); distinct from an Image.
 - **Native collection**: a regular JSON:API collection for one content type, at `collection_path` under `jsonapi_path` (`{entity_type}/{bundle}` unless JSON:API Extras moved it). It matches partial words with `CONTAINS` but has no relevance and no total.
 - **Alias**: the Drupal path alias in the URL. It is the identity of a content item; other URL segments are not compared with the item's relations.
+- **System path**: Drupal's internal path for an entity (`/node/84`, `/taxonomy/term/5`). It stands in for the alias of an item that has none, when its content type opts in.
 - **Content generation**: one counter included in every cache key; bumping it invalidates all cached content (per Source, see ADR 0001).
 - **Fresh / stale window**: 5 min / 24 h by default (`drupal.cache.fresh` and `drupal.cache.stale`, shipped in the package's `config/drupal.php`). Inside the stale window a failed refresh keeps serving the stale copy.
 

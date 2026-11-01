@@ -40,6 +40,7 @@ return [
             ],
             'decorator' => TalkDecorator::class,
             'fields' => [
+                'path' => ['source' => 'path'],
                 'title' => ['source' => 'title', 'required' => true],
                 'date' => ['source' => 'created', 'type' => 'date'],
                 'teaser' => ['source' => 'short_description', 'type' => 'html'],
@@ -86,6 +87,7 @@ return [
                 'path' => '/workshops',
             ],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'title' => ['source' => 'title', 'required' => true],
                 'level' => ['source' => 'level'],
             ],
@@ -118,6 +120,7 @@ return [
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'title', 'required' => true],
                 'bio' => ['source' => 'bio', 'type' => 'html'],
                 'talk_count' => ['source' => 'talk_count', 'type' => 'integer'],
@@ -139,6 +142,7 @@ return [
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'name', 'required' => true],
                 'talk_count' => ['source' => 'talk_count', 'type' => 'integer'],
             ],
@@ -155,6 +159,7 @@ return [
             ],
             'conditions' => [['attribute' => 'talk_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'name', 'required' => true],
                 'talk_count' => ['source' => 'talk_count', 'type' => 'integer'],
             ],
@@ -189,6 +194,7 @@ return [
             'url_prefix' => '',
             'alias_prefix' => '',
             'fields' => [
+                'path' => ['source' => 'path'],
                 'title' => ['source' => 'title', 'required' => true],
                 'body' => ['source' => 'body', 'type' => 'html'],
             ],
@@ -205,6 +211,7 @@ return [
             'collection_path' => 'node/article',
             'referenced_by' => ['talk' => 'review_id'],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'title' => ['source' => 'title', 'required' => true],
                 'teaser' => ['source' => 'teaser', 'type' => 'excerpt', 'length' => 300],
             ],

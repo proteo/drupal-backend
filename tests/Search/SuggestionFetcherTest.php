@@ -4,6 +4,7 @@ namespace Proteo\DrupalBackend\Tests\Search;
 
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Search\Suggestion;
 use Proteo\DrupalBackend\Search\SuggestionFetcher;
@@ -114,6 +115,50 @@ class SuggestionFetcherTest extends DescriptorTestCase
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
             return ! str_contains($request->url(), 'track') || str_contains($query['fields']['taxonomy_term--tracks'] ?? '', 'talk_count');
+        });
+    }
+
+    public function test_the_declared_path_attribute_is_requested_and_read(): void
+    {
+        $this->fake(['topic' => $this->terms('taxonomy_term--topic', [['name' => 'Africa', 'meta' => ['alias' => '/topic/africa'], 'talk_count' => 1]])]);
+
+        $found = $this->fetcher(['content_types' => ['topic' => ['fields' => ['path' => ['source' => 'meta.alias']]]]])->suggest('afri');
+
+        $this->assertSame(['http://app.test/topic/africa'], array_map(fn (Suggestion $s): string => $s->url, $found));
+        Http::assertSent(function (Request $request): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return basename((string) parse_url($request->url(), PHP_URL_PATH)) === 'topic'
+                && explode(',', $query['fields']['taxonomy_term--topic'])[1] === 'meta';
+        });
+    }
+
+    public function test_an_entry_without_a_usable_path_is_dropped_and_logged(): void
+    {
+        Log::spy();
+        $this->fake(['track' => $this->terms('taxonomy_term--tracks', [
+            ['name' => 'Unaliased', 'path' => null, 'talk_count' => 1],
+            ['name' => 'Object', 'path' => ['alias' => '/track/object', 'pid' => 3, 'langcode' => 'en'], 'talk_count' => 1],
+        ])]);
+
+        $found = $this->fetcher()->suggest('ject');
+
+        $this->assertSame(['Object'], array_map(fn (Suggestion $s): string => $s->title, $found));
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['detail']['reason'] === 'unaliased item');
+    }
+
+    public function test_an_unaliased_entry_with_a_declared_tid_links_to_its_system_path(): void
+    {
+        $this->fake(['topic' => $this->terms('taxonomy_term--topic', [['name' => 'Africa', 'path' => null, 'drupal_internal__tid' => 5, 'talk_count' => 1]])]);
+
+        $found = $this->fetcher(['content_types' => ['topic' => ['fields' => ['tid' => ['source' => 'drupal_internal__tid']]]]])->suggest('afri');
+
+        $this->assertSame(['http://app.test/topic/taxonomy/term/5'], array_map(fn (Suggestion $s): string => $s->url, $found));
+        Http::assertSent(function (Request $request): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return basename((string) parse_url($request->url(), PHP_URL_PATH)) === 'topic'
+                && str_contains($query['fields']['taxonomy_term--topic'], 'drupal_internal__tid');
         });
     }
 

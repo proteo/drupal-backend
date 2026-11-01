@@ -42,6 +42,67 @@ class ContentRoutesTest extends TestCase
             ->assertSee('Revolution Now');
     }
 
+    /**
+     * Declares the topic's tid and answers the path lookup with the given topic.
+     *
+     * @param  array<string, mixed>  $values
+     * @return \ArrayObject<int, string> The URLs requested from Drupal, filled as the test runs.
+     */
+    private function fakeTopicBySystemPath(array $values, string $contentType = 'topic'): \ArrayObject
+    {
+        $this->app['config']->set('drupal.content_types.topic.fields.tid', ['source' => 'drupal_internal__tid']);
+        $this->app->forgetInstance(Descriptor::class);
+
+        [$topic, $included] = $this->fakeEntity('topic', $values);
+        $requested = new \ArrayObject;
+
+        Http::fake(function ($request) use ($topic, $included, $contentType, $requested) {
+            $requested[] = urldecode($request->url());
+
+            return str_contains($request->url(), 'translate-path')
+                ? Http::response($this->fakeAlias($contentType, $topic['id']))
+                : Http::response($this->fakeItem([$topic, $included]));
+        });
+
+        return $requested;
+    }
+
+    public function test_an_unaliased_item_is_served_at_its_system_path_without_the_alias_prefix(): void
+    {
+        $requested = $this->fakeTopicBySystemPath(['path' => null, 'tid' => 5, 'name' => 'Unaliased']);
+
+        $this->get('/topic/taxonomy/term/5')
+            ->assertOk()
+            ->assertViewHas('topic', fn (Entity $topic): bool => $topic->path === '/taxonomy/term/5' && $topic->url() === url('topic/taxonomy/term/5'));
+
+        $this->assertStringContainsString('translate-path?path=/taxonomy/term/5', $requested[0]);
+    }
+
+    public function test_a_system_path_of_another_bundle_is_not_found(): void
+    {
+        $this->fakeTopicBySystemPath(['path' => null, 'tid' => 5], contentType: 'track');
+
+        $this->get('/topic/taxonomy/term/5')->assertNotFound();
+    }
+
+    public function test_a_system_path_redirects_permanently_once_the_item_has_an_alias(): void
+    {
+        $this->fakeTopicBySystemPath(['path' => '/topic/php', 'tid' => 5]);
+
+        $this->get('/topic/taxonomy/term/5')->assertRedirect(url('topic/php'))->assertStatus(301);
+    }
+
+    public function test_only_the_types_own_system_path_gets_past_the_alias_pattern(): void
+    {
+        Http::fake();
+
+        $this->get('/topic/node/5')->assertNotFound();
+        $this->get('/talk/taxonomy/term/5')->assertNotFound();
+        $this->get('/talk/node/0')->assertNotFound();
+        $this->get('/talk/a/b')->assertNotFound();
+        Http::assertNothingSent();
+    }
+
     public function test_a_project_view_wins_over_the_package_view(): void
     {
         $this->app['view']->addNamespace('project', __DIR__.'/../Fixtures/views');

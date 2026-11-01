@@ -106,16 +106,22 @@ return [
             // {entity_type}/{bundle}; change it only if Drupal moves the resource (e.g. "JSON:API Extras").
             'collection_path' => 'node/book',
             // This site's side: items are served at /{url_prefix}/{alias}. Defaults to the content type key.
-            'url_prefix' => 'book',
-            // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
-            // Defaults to the content type key;
             // IMPORTANT NOTE: an explicitely empty `url_prefix` registers a catch-all /{alias} route, which means
             // `/book/dune` resolves the Drupal alias `/dune`. Catch-all routes are registered after pages (content
             // types with role `page`), to prevent the route from shadowing every route registered after it, wherever
-            // the type sits in this list.
+            // the type sits in this list. Only one content type may have an empty url_prefix, having more makes path
+            // resolution unpredictable.
+            'url_prefix' => 'book',
+            // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
+            // Defaults to the content type key;
             'alias_prefix' => '',
             // frontend name => Drupal field.
             'fields' => [
+                // Required on node and taxonomy term types: the Drupal attribute holding the path alias (a string,
+                // or core's {alias, pid, langcode} object). No default.
+                'path' => ['source' => 'path'],
+                // Optional: 'nid' => ['source' => 'drupal_internal__nid'] (or 'tid' on term types) serves items that
+                // have no alias at their system path, e.g. /book/node/84. Drupal must expose that attribute.
                 'title' => ['source' => 'field_title', 'required' => true],
                 'date' => ['source' => 'created', 'type' => 'date'],
                 'teaser' => ['source' => 'field_short_description', 'type' => 'html'],
@@ -185,6 +191,7 @@ return [
             'bundle' => 'author',
             'collection_path' => 'node/author',
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'title', 'required' => true],
                 'bio' => ['source' => 'bio', 'type' => 'html'],
                 // Example of a computed field that counts the number of books assigned to this author on the Drupal
@@ -209,6 +216,7 @@ return [
             'bundle' => 'category',
             'collection_path' => 'taxonomy_term/category',
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'name', 'required' => true],
                 'description' => ['source' => 'description', 'type' => 'html'],
                 'book_count' => ['source' => 'book_count', 'type' => 'integer'],

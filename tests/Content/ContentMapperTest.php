@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Tests\Content;
 
 use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
@@ -165,6 +166,221 @@ class ContentMapperTest extends DescriptorTestCase
             new Image('https://drupal.test/sites/default/files/c.jpg', 'Alt', 10, 20, '<em>C</em>', ['medium' => 'https://drupal.test/m.jpg']),
             $entity->cover,
         );
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function aliasShapes(): array
+    {
+        return [
+            'a string' => ['/a-talk'],
+            "core's object" => [['alias' => '/a-talk', 'pid' => 7, 'langcode' => 'en']],
+        ];
+    }
+
+    #[DataProvider('aliasShapes')]
+    public function test_the_path_is_a_string_alias_or_cores_alias_object(mixed $raw): void
+    {
+        $talk = $this->talk(['path' => $raw]);
+
+        $this->assertSame('/a-talk', $this->mapper()->map('talk', $talk, $this->document($talk))->path);
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>}>
+     */
+    public static function declaredPathSources(): array
+    {
+        return [
+            'renamed' => ['unaliased_path', ['unaliased_path' => '/a-talk']],
+            'a dot path' => ['meta.alias', ['meta' => ['alias' => '/a-talk']]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('declaredPathSources')]
+    public function test_the_path_is_read_from_the_declared_source(string $source, array $attributes): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['path'] = ['source' => $source];
+        $talk = $this->talk($attributes);
+        unset($talk['attributes']['path']);
+
+        $this->assertSame('/a-talk', $this->mapper($config)->map('talk', $talk, $this->document($talk))->path);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function unaliasedPaths(): array
+    {
+        return [
+            'null' => [null],
+            'an empty string' => [''],
+            'an object with a null alias' => [['alias' => null, 'pid' => null, 'langcode' => 'en']],
+            'an object with an empty alias' => [['alias' => '', 'pid' => null, 'langcode' => 'en']],
+        ];
+    }
+
+    #[DataProvider('unaliasedPaths')]
+    public function test_an_unaliased_item_is_a_bad_response_naming_the_fix(mixed $raw): void
+    {
+        $talk = $this->talk(['path' => $raw]);
+
+        try {
+            $this->mapper()->map('talk', $talk, $this->document($talk));
+            $this->fail('Expected a bad response.');
+        } catch (DrupalBadResponse $e) {
+            $this->assertSame('unaliased item', $e->context()['reason']);
+            $this->assertSame('talk', $e->context()['content_type']);
+            $this->assertSame('b1', $e->context()['id']);
+            $this->assertStringContainsString('fields.nid', $e->context()['hint']);
+            $this->assertStringContainsString('drupal_internal__nid', $e->context()['hint']);
+        }
+    }
+
+    public function test_an_unaliased_term_hint_names_the_tid(): void
+    {
+        $topic = ['type' => 'taxonomy_term--topic', 'id' => 't1', 'attributes' => ['name' => 'PHP', 'path' => null]];
+
+        try {
+            $this->mapper()->map('topic', $topic, $this->document($topic));
+            $this->fail('Expected a bad response.');
+        } catch (DrupalBadResponse $e) {
+            $this->assertStringContainsString('fields.tid', $e->context()['hint']);
+        }
+    }
+
+    /**
+     * @return array<string, array{mixed, mixed}>
+     */
+    public static function systemPathFallbacks(): array
+    {
+        return [
+            'null and an integer' => [null, 84],
+            'an empty string and a digit string' => ['', '84'],
+            "core's object" => [['alias' => null, 'pid' => null, 'langcode' => 'en'], 84],
+        ];
+    }
+
+    #[DataProvider('systemPathFallbacks')]
+    public function test_an_unaliased_node_with_a_declared_nid_gets_its_system_path(mixed $path, mixed $nid): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $talk = $this->talk(['path' => $path, 'drupal_internal__nid' => $nid]);
+
+        $this->assertSame('/node/84', $this->mapper($config)->map('talk', $talk, $this->document($talk))->path);
+    }
+
+    public function test_an_unaliased_term_with_a_declared_tid_gets_its_system_path(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['topic']['fields']['tid'] = ['source' => 'meta.tid'];
+        $topic = ['type' => 'taxonomy_term--topic', 'id' => 't1', 'attributes' => ['name' => 'PHP', 'path' => null, 'meta' => ['tid' => 5]]];
+
+        $this->assertSame('/taxonomy/term/5', $this->mapper($config)->map('topic', $topic, $this->document($topic))->path);
+    }
+
+    public function test_an_aliased_item_keeps_its_alias_when_it_declares_a_nid(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $talk = $this->talk(['drupal_internal__nid' => 84]);
+
+        $this->assertSame('/a-talk', $this->mapper($config)->map('talk', $talk, $this->document($talk))->path);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function brokenInternalIds(): array
+    {
+        return [
+            'absent' => [[]],
+            'null' => [['drupal_internal__nid' => null]],
+            'zero' => [['drupal_internal__nid' => 0]],
+            'negative' => [['drupal_internal__nid' => -3]],
+            'not digits' => [['drupal_internal__nid' => '84a']],
+            'a float' => [['drupal_internal__nid' => 8.4]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('brokenInternalIds')]
+    public function test_an_unaliased_item_without_a_usable_internal_id_is_a_missing_field(array $attributes): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $talk = $this->talk(['path' => null] + $attributes);
+
+        try {
+            $this->mapper($config)->map('talk', $talk, $this->document($talk));
+            $this->fail('Expected a bad response.');
+        } catch (DrupalBadResponse $e) {
+            $this->assertSame(['reason' => 'missing required field', 'field' => 'nid', 'resource' => 'node--talk'], $e->context());
+        }
+    }
+
+    public function test_a_declared_nid_never_rescues_an_absent_path(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $talk = $this->talk(['drupal_internal__nid' => 84]);
+        unset($talk['attributes']['path']);
+
+        $this->expectException(DrupalBadResponse::class);
+        $this->expectExceptionMessage('"field":"path"');
+
+        $this->mapper($config)->map('talk', $talk, $this->document($talk));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function brokenPaths(): array
+    {
+        return [
+            'absent' => [[]],
+            'a number' => [['path' => 42]],
+            'an object without an alias' => [['path' => ['pid' => 7]]],
+            'an object with a non-string alias' => [['path' => ['alias' => 42]]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    #[DataProvider('brokenPaths')]
+    public function test_an_absent_or_malformed_path_is_a_missing_field_never_unaliased(array $attributes): void
+    {
+        $talk = $this->talk();
+        unset($talk['attributes']['path']);
+        $talk['attributes'] += $attributes;
+
+        try {
+            $this->mapper()->map('talk', $talk, $this->document($talk));
+            $this->fail('Expected a bad response.');
+        } catch (DrupalBadResponse $e) {
+            $this->assertSame(['reason' => 'missing required field', 'field' => 'path', 'resource' => 'node--talk'], $e->context());
+        }
+    }
+
+    public function test_a_mistyped_source_is_a_missing_field_even_when_path_is_present(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['path'] = ['source' => 'unaliased_path'];
+        $talk = $this->talk(['path' => '/a-talk']);
+
+        $this->expectException(DrupalBadResponse::class);
+        $this->expectExceptionMessage('missing required field');
+
+        $this->mapper($config)->map('talk', $talk, $this->document($talk));
     }
 
     public function test_missing_required_field_id_or_path_is_a_bad_response(): void

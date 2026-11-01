@@ -7,6 +7,9 @@ All notable changes to this package are documented here. The format follows [Kee
 ### Added
 
 - `drupal:scaffold-content-entities {type?*}` creates a starter Entity class for each declared content type (or the named ones) that has none, and never overwrites one. It writes `title()`, `plain{Field}()` for excerpts and a `F j, Y` method for dates, and leaves relation and boolean methods commented out.
+- A content type can serve items that have no path alias at their system path: declare `fields.nid` on a node type or `fields.tid` on a term type, pointing at the attribute holding Drupal's internal id (`'nid' => ['source' => 'drupal_internal__nid']`). Such items link to `/{url_prefix}/node/{nid}` or `/{url_prefix}/taxonomy/term/{tid}`, and a system-path request for an item that has since gained an alias is redirected to it with a 301. Item routes accept the system path of their type whatever `routes.alias_pattern` allows. Drupal must expose the attribute.
+- `drupal:contract` lists each node and term type's path attribute, its internal id attribute when declared, and otherwise what happens to items without an alias.
+- `drupal:validate` adds `Path` and `Internal id` checks on each node and term type's sample item. It fails when the path attribute is absent or malformed, when a declared `nid`/`tid` is absent or not a positive integer, and when the sample has no alias and the type declares neither.
 
 ### Changed
 
@@ -21,6 +24,12 @@ All notable changes to this package are documented here. The format follows [Kee
 - Routes are registered fixed paths first: Page routes, then listings, then item routes, with an empty `url_prefix` (a catch-all `/{alias}`) last. A catch-all type no longer shadows the routes of types declared after it, nor any Page route.
 - Backend failures (404, 502, 503) render the package's error pages only when `APP_ENV` is `production`. In any other environment Laravel renders them itself, so developers get the debug page, and the exception message includes the upstream detail (URL, status, reason). A not found is still a 404, through Laravel's own page.
 - `drupal:validate` uses the configured timeouts and lists the resolved Entity class per content type.
+- **Breaking:** every node and taxonomy term type must declare where its path lives, in the reserved `fields.path` entry (`'path' => ['source' => 'path']`). There is no default, and a missing entry fails at boot. `source` is a dot path into `attributes`, so a renamed attribute works, and the attribute may hold a string alias or core's `{alias, pid, langcode}` object. `fields.path`, `fields.nid` and `fields.tid` accept only `source`, and `path` is an error on any other entity type. `nid` and `tid` can no longer name ordinary fields or relations.
+- **Breaking:** only one served content type may have an empty `url_prefix`; a second one fails at boot, since its items could never be reached. Pages and references do not count. Give the extra types a `url_prefix`.
+- An item without an alias, on a type that does not declare `nid`/`tid`, is a Bad response with reason `unaliased item`, naming the item and the fix. A mistyped path `source` is a Bad response too, never a fallback.
+- Search suggestions read the declared path and internal id attributes. A suggestion whose path cannot be resolved is dropped and logged as a warning.
+- `drupal:validate` tries Decoupled Router with the sample's resolved alias or system path instead of `attributes.path`.
+- `FakesDrupal::fakeEntity()` writes `path` under the declared source, `'path' => null` fakes an unaliased item, and `nid`/`tid` are value keys when the type declares them. `DescriptorSmokeTests` requests `$entity->url()`.
 - The published config is a sample bookstore (`book`, `author`, `category`).
 
 ## 1.0.0 - 2026-10-29

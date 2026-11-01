@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
+use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 use Proteo\DrupalBackend\Search\Capabilities;
 
 class DescriptorValidationTest extends DescriptorTestCase
@@ -47,6 +48,37 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertSame([], $this->problems($this->fixture('article')));
     }
 
+    public function test_only_one_served_type_may_have_an_empty_url_prefix(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.url_prefix', '');
+        $config = $this->with($config, 'content_types.workshop.url_prefix', '');
+
+        $this->assertProblem('content_types.workshop.url_prefix: only one content type may have an empty url_prefix; [talk] already does, so [workshop] would never be reached. Give it a url_prefix.', $config);
+    }
+
+    public function test_every_further_catch_all_type_is_reported_against_the_first(): void
+    {
+        $config = $this->fixture('conference');
+
+        foreach (['talk', 'workshop', 'speaker'] as $key) {
+            $config = $this->with($config, "content_types.$key.url_prefix", '');
+        }
+
+        $this->assertProblem('[talk] already does, so [workshop] would never be reached', $config);
+        $this->assertProblem('[talk] already does, so [speaker] would never be reached', $config);
+    }
+
+    public function test_a_single_catch_all_type_beside_a_page_and_a_reference_is_fine(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.url_prefix', '');
+        $reference = array_key_first(array_filter($config['content_types'], fn (array $type): bool => ($type['role'] ?? null) === 'reference'));
+        $config = $this->with($config, "content_types.$reference.url_prefix", '');
+
+        // The fixture's page also has an empty url_prefix; pages and references register no item route.
+        $this->assertSame('', $config['content_types']['page']['url_prefix']);
+        $this->assertNoProblem('url_prefix', $config);
+    }
+
     public function test_the_default_source_must_exist(): void
     {
         $this->assertProblem('default source [nope]', $this->with($this->fixture('conference'), 'default_source', 'nope'));
@@ -67,7 +99,8 @@ class DescriptorValidationTest extends DescriptorTestCase
      */
     public static function builtInNames(): array
     {
-        return [['id'], ['type'], ['path'], ['url']];
+        // `path` is a reserved fields entry; see the path tests below.
+        return [['id'], ['type'], ['url']];
     }
 
     #[DataProvider('builtInNames')]
@@ -76,6 +109,146 @@ class DescriptorValidationTest extends DescriptorTestCase
         $config = $this->with($this->fixture('conference'), "content_types.talk.fields.$name", ['source' => 'x']);
 
         $this->assertProblem("fields.$name: [$name] is a built-in name", $config);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function aliasedTypes(): array
+    {
+        return ['node' => ['talk'], 'taxonomy term' => ['topic']];
+    }
+
+    #[DataProvider('aliasedTypes')]
+    public function test_a_node_or_term_type_must_declare_its_path_source(string $key): void
+    {
+        $config = $this->fixture('conference');
+        unset($config['content_types'][$key]['fields']['path']);
+
+        $this->assertProblem("content_types.$key.fields.path: required on node and taxonomy_term types; declare the Drupal attribute holding the path alias, e.g. ['source' => 'path'].", $config);
+    }
+
+    public function test_a_renamed_path_source_is_accepted_and_kept_out_of_the_fields(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.fields.path', ['source' => 'unaliased_path']);
+
+        $this->assertNoProblem('fields.path', $config);
+        $type = $this->descriptor($config)->contentType('talk');
+        $this->assertSame('unaliased_path', $type->pathSource);
+        $this->assertArrayNotHasKey('path', $type->fields);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unaliasedTypes(): array
+    {
+        return ['media' => ['slides'], 'paragraph' => ['resource']];
+    }
+
+    #[DataProvider('unaliasedTypes')]
+    public function test_a_type_without_an_alias_cannot_declare_a_path(string $key): void
+    {
+        $config = $this->with($this->fixture('conference'), "content_types.$key.fields.path", ['source' => 'path']);
+
+        $this->assertProblem("content_types.$key.fields.path: [", $config);
+    }
+
+    public function test_an_empty_path_source_is_a_problem(): void
+    {
+        $this->assertProblem('content_types.talk.fields.path.source', $this->with($this->fixture('conference'), 'content_types.talk.fields.path', ['source' => '']));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function malformedPathEntries(): array
+    {
+        return [
+            'a type' => [['source' => 'path', 'type' => 'string']],
+            'required' => [['source' => 'path', 'required' => true]],
+            'a length' => [['source' => 'path', 'length' => 10]],
+            'no source' => [[]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     */
+    #[DataProvider('malformedPathEntries')]
+    public function test_the_path_entry_takes_only_a_source(array $entry): void
+    {
+        $this->expectException(InvalidDescriptor::class);
+        $this->expectExceptionMessage('content_types.talk.fields.path');
+
+        $this->descriptor($this->with($this->fixture('conference'), 'content_types.talk.fields.path', $entry));
+    }
+
+    public function test_a_node_declares_nid_and_a_term_declares_tid(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.fields.nid', ['source' => 'drupal_internal__nid']);
+        $config = $this->with($config, 'content_types.topic.fields.tid', ['source' => 'drupal_internal__tid']);
+
+        $this->assertNoProblem('fields.nid', $config);
+        $this->assertNoProblem('fields.tid', $config);
+        $descriptor = $this->descriptor($config);
+        $this->assertSame('drupal_internal__nid', $descriptor->contentType('talk')->internalIdSource());
+        $this->assertSame('drupal_internal__tid', $descriptor->contentType('topic')->internalIdSource());
+        $this->assertArrayNotHasKey('nid', $descriptor->contentType('talk')->fields);
+        $this->assertNull($descriptor->contentType('speaker')->internalIdSource());
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function misplacedInternalIds(): array
+    {
+        return [
+            'nid on a term' => ['topic', 'nid', 'content_types.topic.fields.nid: only node types declare [nid]; [taxonomy_term] declares [tid].'],
+            'tid on a node' => ['talk', 'tid', 'content_types.talk.fields.tid: only taxonomy_term types declare [tid]; [node] declares [nid].'],
+            'nid on media' => ['slides', 'nid', 'content_types.slides.fields.nid: only node types declare [nid].'],
+            'tid on a paragraph' => ['resource', 'tid', 'content_types.resource.fields.tid: only taxonomy_term types declare [tid].'],
+        ];
+    }
+
+    #[DataProvider('misplacedInternalIds')]
+    public function test_an_internal_id_must_fit_the_entity_type(string $key, string $name, string $problem): void
+    {
+        $config = $this->with($this->fixture('conference'), "content_types.$key.fields.$name", ['source' => 'drupal_internal__'.$name]);
+
+        $this->assertProblem($problem, $config);
+        $this->assertNull($this->descriptor($config)->contentType($key)->internalIdSource());
+    }
+
+    public function test_an_internal_id_entry_takes_only_a_non_empty_source(): void
+    {
+        $this->assertProblem('content_types.talk.fields.nid.source', $this->with($this->fixture('conference'), 'content_types.talk.fields.nid', ['source' => '']));
+
+        $this->expectException(InvalidDescriptor::class);
+        $this->descriptor($this->with($this->fixture('conference'), 'content_types.talk.fields.nid', ['source' => 'x', 'type' => 'integer']));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function internalIdNames(): array
+    {
+        return ['nid' => ['nid'], 'tid' => ['tid']];
+    }
+
+    #[DataProvider('internalIdNames')]
+    public function test_an_internal_id_name_cannot_be_a_relation(string $name): void
+    {
+        $config = $this->with($this->fixture('conference'), "content_types.talk.relations.$name", ['to' => 'speaker', 'via' => 'speaker']);
+
+        $this->assertProblem("relations.$name: [$name] is a built-in name", $config);
+    }
+
+    public function test_path_still_cannot_be_a_relation(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.relations.path', ['to' => 'speaker', 'via' => 'speaker']);
+
+        $this->assertProblem('relations.path: [path] is a built-in name', $config);
     }
 
     public function test_a_built_in_name_cannot_be_a_relation(): void
@@ -237,7 +410,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_page_slugs_must_be_unique_and_urls_absolute(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['contact'] = ['role' => 'page', 'entity_type' => 'node', 'bundle' => 'contact', 'routes' => ['about' => '/contact', 'team' => 'team']];
+        $config['content_types']['contact'] = ['role' => 'page', 'entity_type' => 'node', 'bundle' => 'contact', 'fields' => ['path' => ['source' => 'path']], 'routes' => ['about' => '/contact', 'team' => 'team']];
 
         $this->assertProblem('the slug [about] is already used by [page]', $config);
         $this->assertProblem('routes.team: the URL must start with a slash', $config);
@@ -303,7 +476,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_several_searchable_primaries_are_valid(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal'];
+        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal', 'fields' => ['path' => ['source' => 'path']]];
         unset($config['search']['tabs']);
 
         $this->assertSame([], $this->problems($config));
@@ -313,7 +486,7 @@ class DescriptorValidationTest extends DescriptorTestCase
     public function test_filter_keys_are_unique_across_types(): void
     {
         $config = $this->fixture('conference');
-        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal', 'search' => ['filters' => ['year' => ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000]]]];
+        $config['content_types']['journal'] = ['entity_type' => 'node', 'bundle' => 'journal', 'fields' => ['path' => ['source' => 'path']], 'search' => ['filters' => ['year' => ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000]]]];
         $config['content_types']['talk']['search']['filters']['year'] = ['type' => 'year_range', 'native_path' => 'year', 'first_year' => 2000];
 
         $this->assertProblem('filter keys are unique across types', $config);

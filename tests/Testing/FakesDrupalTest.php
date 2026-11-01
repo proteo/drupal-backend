@@ -72,6 +72,62 @@ class FakesDrupalTest extends DescriptorTestCase
         $this->assertInstanceOf(Image::class, $talk->cover);
     }
 
+    public function test_the_path_is_written_under_the_declared_source(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['path'] = ['source' => 'meta.alias'];
+        $this->descriptor = $this->descriptor($config);
+
+        $entity = $this->fakeEntity('talk', ['path' => '/custom']);
+
+        $this->assertSame('/custom', $entity[0]['attributes']['meta']['alias']);
+        $this->assertArrayNotHasKey('path', $entity[0]['attributes']);
+    }
+
+    public function test_a_null_path_fakes_an_unaliased_item(): void
+    {
+        $this->use('conference');
+
+        $entity = $this->fakeEntity('talk', ['path' => null]);
+
+        $this->assertArrayHasKey('path', $entity[0]['attributes']);
+        $this->assertNull($entity[0]['attributes']['path']);
+    }
+
+    public function test_raw_attributes_win_over_the_path_value(): void
+    {
+        $this->use('conference');
+        $alias = ['alias' => '/raw', 'pid' => 1, 'langcode' => 'en'];
+
+        $entity = $this->fakeEntity('talk', ['path' => '/value'], [], ['path' => $alias]);
+
+        $this->assertSame($alias, $entity[0]['attributes']['path']);
+    }
+
+    public function test_a_declared_nid_is_written_under_its_source(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['talk']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+        $this->descriptor = $this->descriptor($config);
+        $mapper = new ContentMapper($this->descriptor, new EntityFactory($this->descriptor), 'https://app.test');
+
+        $default = $this->fakeEntity('talk');
+        $unaliased = $this->fakeEntity('talk', ['path' => null, 'nid' => 84]);
+
+        $this->assertIsInt($default[0]['attributes']['drupal_internal__nid']);
+        $this->assertSame('/node/84', $mapper->map('talk', $unaliased[0], new JsonApiDocument($this->fakeItem($unaliased)))->path);
+    }
+
+    public function test_nid_is_unknown_unless_the_type_declares_it(): void
+    {
+        $this->use('conference');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('has no field [nid]');
+
+        $this->fakeEntity('talk', ['nid' => 84]);
+    }
+
     public function test_values_related_resources_and_raw_attributes_override_the_defaults(): void
     {
         $mapper = $this->use('conference');

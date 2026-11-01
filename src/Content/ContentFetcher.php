@@ -41,7 +41,8 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
         $drupal = $this->drupalFor($type);
 
-        $prefix = $type->aliasPrefix === '' ? '' : $type->aliasPrefix.'/';
+        // Drupal's own path is never under the alias prefix.
+        $prefix = $type->aliasPrefix === '' || SystemPath::matches($alias) ? '' : $type->aliasPrefix.'/';
         $path = (new PathResolver($drupal))->resolve('/'.$prefix.ltrim($alias, '/'), $type->resourceType(), $type->bundle);
 
         $query = ($include = $type->include('item')) === '' ? [] : ['include' => $include];

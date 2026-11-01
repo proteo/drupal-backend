@@ -278,6 +278,122 @@ class BackendValidatorTest extends DescriptorTestCase
         $this->assertStatus(CheckStatus::Fail, 'source:default', 'Decoupled Router');
     }
 
+    /**
+     * Serves one talk built from these values and attributes, and records the path sent to Decoupled Router.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $routed
+     */
+    private function talkBackend(array $values = [], array $attributes = [], array &$routed = []): void
+    {
+        $document = $this->fakeDocument([$this->fakeEntity('talk', $values, attributes: $attributes)], $this->descriptor->contentType('talk'), null, false);
+
+        $this->backend([
+            'drupal.test/jsonapi/node/talk' => Http::response($document),
+            'translate-path' => function (string $url) use (&$routed) {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+                $routed[] = $query['path'];
+
+                return Http::response($this->fakeAlias('talk', 'e34b1bd7-3e4a-4fd4-95e3-1eb97741f0ce'));
+            },
+        ]);
+    }
+
+    public function test_path_passes_for_a_string_alias_or_an_alias_object_and_the_router_gets_the_alias(): void
+    {
+        $routed = [];
+        $this->talkBackend(['path' => '/my-talk'], routed: $routed);
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Path');
+        $this->assertStatus(CheckStatus::Pass, 'source:default', 'Decoupled Router');
+        $this->assertSame('/my-talk', $routed[0]);
+
+        $routed = [];
+        $this->talkBackend(attributes: ['path' => ['alias' => '/object-talk', 'pid' => 3, 'langcode' => 'en']], routed: $routed);
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Path');
+        $this->assertStatus(CheckStatus::Pass, 'source:default', 'Decoupled Router');
+        $this->assertSame('/object-talk', $routed[0]);
+    }
+
+    public function test_path_fails_when_the_declared_attribute_is_absent_or_malformed(): void
+    {
+        $document = $this->fakeCollection('talk', 1);
+        unset($document['data'][0]['attributes']['path']);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response($document)]);
+
+        $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Path');
+        $this->assertSame('attribute `path`', $result->expected);
+        $this->assertStringContainsString('contract section "Content type `talk`"', (string) $result->hint);
+
+        $this->talkBackend(attributes: ['path' => 42]);
+        $this->assertStatus(CheckStatus::Fail, 'talk', 'Path');
+    }
+
+    public function test_an_unaliased_sample_fails_without_a_declared_internal_id(): void
+    {
+        $this->talkBackend(['path' => null]);
+
+        $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Path');
+        $this->assertStringContainsString('fields.nid', (string) $result->hint);
+        $this->assertStringContainsString('contract section "Content type `talk`"', (string) $result->hint);
+    }
+
+    public function test_an_unaliased_sample_passes_with_an_internal_id_and_routes_its_system_path(): void
+    {
+        $this->useFixture('conference', ['content_types' => ['talk' => ['fields' => ['nid' => ['source' => 'drupal_internal__nid']]]]]);
+
+        $routed = [];
+        $this->talkBackend(['path' => null, 'nid' => 84], routed: $routed);
+
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Path');
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Internal id');
+        $this->assertStatus(CheckStatus::Pass, 'source:default', 'Decoupled Router');
+        $this->assertSame('/node/84', $routed[0]);
+    }
+
+    public function test_a_declared_internal_id_fails_when_absent_or_not_a_positive_integer(): void
+    {
+        $this->useFixture('conference', ['content_types' => ['talk' => ['fields' => ['nid' => ['source' => 'drupal_internal__nid']]]]]);
+
+        $document = $this->fakeCollection('talk', 1);
+        unset($document['data'][0]['attributes']['drupal_internal__nid']);
+        $this->backend(['drupal.test/jsonapi/node/talk' => Http::response($document)]);
+        $result = $this->assertStatus(CheckStatus::Fail, 'talk', 'Internal id');
+        $this->assertSame('attribute `drupal_internal__nid`', $result->expected);
+        $this->assertStringContainsString('contract section "Content type `talk`"', (string) $result->hint);
+
+        $this->talkBackend(['nid' => 0]);
+        $this->assertStatus(CheckStatus::Fail, 'talk', 'Internal id');
+    }
+
+    public function test_a_broken_internal_id_on_an_unaliased_sample_fails_only_the_internal_id(): void
+    {
+        $this->useFixture('conference', ['content_types' => ['talk' => ['fields' => ['nid' => ['source' => 'drupal_internal__nid']]]]]);
+
+        $this->talkBackend(['path' => null, 'nid' => 0]);
+
+        $this->assertStatus(CheckStatus::Pass, 'talk', 'Path');
+        $this->assertStatus(CheckStatus::Fail, 'talk', 'Internal id');
+    }
+
+    public function test_an_unaliased_term_sample_names_the_term_id_in_its_hint(): void
+    {
+        $document = $this->fakeDocument([$this->fakeEntity('topic', ['path' => null])], $this->descriptor->contentType('topic'), null, false);
+        $this->backend(['drupal.test/jsonapi/taxonomy_term/topic' => Http::response($document)]);
+
+        $result = $this->assertStatus(CheckStatus::Fail, 'topic', 'Path');
+        $this->assertStringContainsString('fields.tid', (string) $result->hint);
+    }
+
+    public function test_types_without_an_alias_have_no_path_check(): void
+    {
+        $this->backend();
+
+        $checks = array_filter($this->results(), fn (CheckResult $r): bool => $r->scope === 'slides' && in_array($r->check, ['Path', 'Internal id'], true));
+
+        $this->assertSame([], $checks);
+    }
+
     public function test_search_is_not_checked_when_disabled(): void
     {
         $this->useFixture('article');

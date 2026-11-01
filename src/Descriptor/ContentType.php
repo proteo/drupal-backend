@@ -2,11 +2,16 @@
 
 namespace Proteo\DrupalBackend\Descriptor;
 
+use Proteo\DrupalBackend\Content\SystemPath;
+
 /**
  * One Drupal (entity type, bundle) pair and how the frontend serves it.
  */
 final readonly class ContentType
 {
+    /** `fields` entries that locate what every entity has instead of declaring a field. */
+    public const array RESERVED_FIELDS = ['path', 'nid', 'tid'];
+
     /**
      * @param  string  $collectionPath  Path of the JSON:API resource under `jsonapi_path`, e.g. "node/talk". Every collection and item request goes here.
      * @param  array<string, Field>  $fields
@@ -24,6 +29,8 @@ final readonly class ContentType
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
      * @param  ?string  $suggestSubtitle  Content relation whose first entry's name is shown beside a search suggestion.
      * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `url_prefix` or `listing.path`.
+     * @param  ?string  $pathSource  Dot path into `attributes` holding the path alias, from the reserved `fields.path` entry.
+     * @param  array<string, string>  $internalIdSources  The reserved `fields.nid` / `fields.tid` entries as declared, to their dot path.
      */
     public function __construct(
         public string $key,
@@ -56,6 +63,8 @@ final readonly class ContentType
         public bool $served = true,
         public ?string $decorator = null,
         public array $dottedIncludes = [],
+        public ?string $pathSource = null,
+        public array $internalIdSources = [],
     ) {}
 
     /**
@@ -72,6 +81,28 @@ final readonly class ContentType
     public function hasAlias(): bool
     {
         return $this->entityType === 'node' || $this->entityType === 'taxonomy_term';
+    }
+
+    /**
+     * The reserved `fields` entry naming Drupal's internal id for this entity type: `nid` or `tid`.
+     */
+    public function internalIdKey(): ?string
+    {
+        return match ($this->entityType) {
+            'node' => 'nid',
+            'taxonomy_term' => 'tid',
+            default => null,
+        };
+    }
+
+    /**
+     * Where the internal id lives. Declaring it opts unaliased items into being served at their system path.
+     */
+    public function internalIdSource(): ?string
+    {
+        $key = $this->internalIdKey();
+
+        return $key === null ? null : ($this->internalIdSources[$key] ?? null);
     }
 
     /**
@@ -172,13 +203,14 @@ final readonly class ContentType
     }
 
     /**
-     * The public URL of an item: the URL prefix plus its alias without the alias prefix.
+     * The public URL of an item: the URL prefix plus its alias without the alias prefix, or plus its system path.
      */
     public function url(string $path): string
     {
         $alias = ltrim($path, '/');
 
-        if ($this->aliasPrefix !== '' && str_starts_with($alias, $this->aliasPrefix.'/')) {
+        // A system path never carries the alias prefix.
+        if ($this->aliasPrefix !== '' && ! SystemPath::matches($alias) && str_starts_with($alias, $this->aliasPrefix.'/')) {
             $alias = substr($alias, strlen($this->aliasPrefix) + 1);
         }
 

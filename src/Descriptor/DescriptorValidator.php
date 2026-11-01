@@ -13,7 +13,7 @@ use Proteo\DrupalBackend\Search\Capabilities;
 class DescriptorValidator
 {
     /** Names the Entity base class owns. */
-    public const array BUILT_IN_NAMES = ['id', 'type', 'path', 'url'];
+    public const array BUILT_IN_NAMES = ['id', 'type', 'path', 'url', 'nid', 'tid'];
 
     /** URL parameters of the search page. */
     public const array RESERVED_PARAMETERS = ['q', 'sort', 'tab', 'page'];
@@ -41,6 +41,7 @@ class DescriptorValidator
 
         $this->pages($descriptor, $problems);
         $this->listings($descriptor, $problems);
+        $this->catchAll($descriptor, $problems);
         $this->search($descriptor, $capabilities, $problems);
 
         return $problems;
@@ -118,6 +119,8 @@ class DescriptorValidator
             }
         }
 
+        $this->reservedFields($type, $problems);
+
         foreach ($type->relations as $relation) {
             $this->relation($descriptor, $type, $relation, $problems);
         }
@@ -174,6 +177,34 @@ class DescriptorValidator
 
         if ($type->routes !== [] && $type->role !== Role::Page) {
             $problems[] = "$at.routes: only a Page has routes.";
+        }
+    }
+
+    /**
+     * Where the path alias lives has no default: JSON:API Extras may rename or reshape it. The internal id is optional.
+     *
+     * @param  list<string>  $problems
+     */
+    private function reservedFields(ContentType $type, array &$problems): void
+    {
+        $at = "content_types.$type->key.fields.path";
+
+        if ($type->hasAlias() && $type->pathSource === null) {
+            $problems[] = "$at: required on node and taxonomy_term types; declare the Drupal attribute holding the path alias, e.g. ['source' => 'path'].";
+        } elseif (! $type->hasAlias() && $type->pathSource !== null) {
+            $problems[] = "$at: [$type->entityType] has no path alias; only node and taxonomy_term types declare a path.";
+        } elseif ($type->pathSource === '') {
+            $problems[] = "$at.source: must name the Drupal attribute holding the path alias.";
+        }
+
+        foreach ($type->internalIdSources as $key => $source) {
+            $at = "content_types.$type->key.fields.$key";
+
+            if ($key !== $type->internalIdKey()) {
+                $problems[] = "$at: only ".($key === 'nid' ? 'node' : 'taxonomy_term')." types declare [$key]".($type->internalIdKey() === null ? '.' : "; [$type->entityType] declares [{$type->internalIdKey()}].");
+            } elseif ($source === '') {
+                $problems[] = "$at.source: must name the Drupal attribute holding the internal id, e.g. drupal_internal__$key.";
+            }
         }
     }
 
@@ -374,6 +405,28 @@ class DescriptorValidator
                 $problems[] = "content_types.$type->key.listing.path: [$type->listingPath] is already used by [{$paths[$type->listingPath]}].";
             }
             $paths[$type->listingPath] = $type->key;
+        }
+    }
+
+    /**
+     * An empty `url_prefix` registers `/{alias}`, which matches anything, so a second one is never reached.
+     *
+     * @param  list<string>  $problems
+     */
+    private function catchAll(Descriptor $descriptor, array &$problems): void
+    {
+        $first = null;
+
+        foreach ($descriptor->contentTypes as $type) {
+            if (! $type->served || $type->urlPrefix !== '') {
+                continue;
+            }
+
+            if ($first !== null) {
+                $problems[] = "content_types.$type->key.url_prefix: only one content type may have an empty url_prefix; [$first] already does, so [$type->key] would never be reached. Give it a url_prefix.";
+            }
+
+            $first ??= $type->key;
         }
     }
 

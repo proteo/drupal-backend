@@ -24,6 +24,7 @@ return [
                 'path' => '/articles',
             ],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'title' => ['source' => 'title', 'required' => true],
                 'published' => ['source' => 'created', 'type' => 'date'],
                 'body' => ['source' => 'body', 'type' => 'html'],
@@ -62,6 +63,7 @@ return [
             ],
             'conditions' => [['attribute' => 'article_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'title', 'required' => true],
                 'article_count' => ['source' => 'article_count', 'type' => 'integer'],
             ],
@@ -73,6 +75,7 @@ return [
             'bundle' => 'topic',
             'conditions' => [['attribute' => 'article_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'name', 'required' => true],
                 'article_count' => ['source' => 'article_count', 'type' => 'integer'],
             ],
@@ -87,6 +90,7 @@ return [
             ],
             'conditions' => [['attribute' => 'article_count', 'operator' => '>', 'value' => 0]],
             'fields' => [
+                'path' => ['source' => 'path'],
                 'name' => ['source' => 'name', 'required' => true],
                 'article_count' => ['source' => 'article_count', 'type' => 'integer'],
             ],

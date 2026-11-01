@@ -30,7 +30,9 @@ trait FakesDrupal
     }
 
     /**
-     * @param  array<string, mixed>  $values  Field values by frontend name, plus `id`, `path` and `count`.
+     * @param  array<string, mixed>  $values  Field values by frontend name, plus `id` and `path` (written under the declared
+     *                                        `fields.path` source; null fakes an unaliased item), and `nid` / `tid`
+     *                                        when the type declares it (defaults to the fake's sequence number).
      * @param  array<string, mixed>  $related  Relation name to its resources. A content relation takes a list of
      *                                         fakeEntity() pairs, a link relation a list of URLs, an image relation
      *                                         true, null or an array (`id`, `uri`, `alt`, `width`, `height`,
@@ -150,7 +152,9 @@ trait FakesDrupal
     {
         $n = ++$this->fakeSequence;
 
-        foreach (array_diff(array_keys($values), ['id', 'path'], array_keys($type->fields)) as $unknown) {
+        $internalId = $type->internalIdSource() === null ? null : $type->internalIdKey();
+
+        foreach (array_diff(array_keys($values), ['id', 'path', $internalId], array_keys($type->fields)) as $unknown) {
             throw new InvalidArgumentException("Content type [{$type->key}] has no field [$unknown].");
         }
         foreach (array_diff(array_keys($related), array_keys($type->relations)) as $unknown) {
@@ -159,7 +163,12 @@ trait FakesDrupal
 
         $slug = $type->key.'-'.$n;
         if ($type->hasAlias()) {
-            $attributes += ['path' => $values['path'] ?? '/'.trim($type->aliasPrefix.'/'.$slug, '/')];
+            // An explicit null fakes an unaliased item; raw attributes still win.
+            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : '/'.trim($type->aliasPrefix.'/'.$slug, '/'), false);
+        }
+
+        if ($internalId !== null) {
+            data_set($attributes, (string) $type->internalIdSource(), array_key_exists($internalId, $values) ? $values[$internalId] : $n, false);
         }
 
         foreach ($type->fields as $name => $field) {

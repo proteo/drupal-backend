@@ -102,6 +102,7 @@ class ContractGenerator
             '',
             "- Role: {$type->role->value}, Source `$type->source`",
             "- Resource type `{$type->resourceType()}` at `$type->collectionPath`",
+            ...$this->path($type),
         ];
 
         if ($type->fields !== []) {
@@ -154,6 +155,25 @@ class ContractGenerator
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Where an aliased type's path lives, and what happens to its items without an alias.
+     *
+     * @return list<string>
+     */
+    private function path(ContentType $type): array
+    {
+        if (! $type->hasAlias()) {
+            return [];
+        }
+
+        return [
+            "- [ ] Path: attribute `$type->pathSource` (string alias, or core's `{alias, pid, langcode}` object). Required.",
+            $type->internalIdSource() === null
+                ? '- Items without an alias fail with a bad response; declare `fields.nid` / `fields.tid` and expose `drupal_internal__nid` / `__tid` to serve them at their system path.'
+                : "- [ ] Internal id: attribute `{$type->internalIdSource()}` (`drupal_internal__nid` / `__tid` exposed). Items without an alias are served at their system path.",
+        ];
     }
 
     /**

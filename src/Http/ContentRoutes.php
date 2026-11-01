@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Http;
 
 use Illuminate\Routing\Router;
+use Proteo\DrupalBackend\Content\SystemPath;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Role;
@@ -70,7 +71,7 @@ class ContentRoutes
             foreach ($items as $type) {
                 $this->router->get(trim($type->urlPrefix.'/{alias}', '/'), ContentItemController::class)
                     ->defaults('contentType', $type->key)
-                    ->where('alias', $routes->aliasPattern)
+                    ->where('alias', SystemPath::routePattern($type, $routes->aliasPattern))
                     ->name($type->key);
             }
         });

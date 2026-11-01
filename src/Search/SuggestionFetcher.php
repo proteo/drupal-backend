@@ -2,12 +2,16 @@
 
 namespace Proteo\DrupalBackend\Search;
 
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\CollectionRequest;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
+use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Relation;
+use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Exceptions\DrupalException;
 
 /**
@@ -67,7 +71,8 @@ class SuggestionFetcher
     private function request(ContentType $type, string $term): CollectionRequest
     {
         $field = $type->titleAttribute();
-        $fields = [$field, 'path'];
+        // Sparse fieldsets name top-level attributes only.
+        $fields = array_map(fn (string $source): string => Str::before($source, '.'), array_filter([$field, $type->pathSource, $type->internalIdSource()]));
 
         // A plain CONTAINS on the native collection: its filters are not Lucene, so no sanitising.
         $query = [
@@ -100,13 +105,16 @@ class SuggestionFetcher
     private function suggestion(ContentType $type, array $item, JsonApiDocument $document): ?Suggestion
     {
         $title = $item['attributes'][$type->titleAttribute()] ?? null;
-        $path = $item['attributes']['path'] ?? null;
 
-        if (! is_string($title) || $title === '' || ! is_string($path) || $path === '') {
+        if (! is_string($title) || $title === '' || ! $type->isVisible($item)) {
             return null;
         }
 
-        if (! $type->isVisible($item)) {
+        try {
+            $path = ItemPath::resolve($type, $item);
+        } catch (DrupalBadResponse $e) {
+            Log::warning('Dropped a Drupal search suggestion without a usable path.', ['content_type' => $type->key, 'detail' => $e->context()]);
+
             return null;
         }
 

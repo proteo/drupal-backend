@@ -67,10 +67,11 @@ trait DescriptorSmokeTests
 
         foreach ($types as $type) {
             $entity = $this->fakeEntity($type->key);
-            $alias = basename($entity[0]['attributes']['path']);
+            // The URL comes from the declared path source, as the site itself would link to it.
+            $url = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url();
             $this->fakeSingleItem($type, $entity);
 
-            $this->get(route($type->key, ['alias' => $alias]))
+            $this->get($url)
                 ->assertOk()
                 ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->type === $type->key);
         }
