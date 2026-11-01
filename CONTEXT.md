@@ -41,6 +41,6 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Unavailable** (503, `Retry-After: 30`): connection errors, timeouts, 5xx after retries, 429.
 - **Bad response** (502): invalid payload or missing required fields.
 
-Messages shown to visitors are always generic; upstream detail goes to logs only.
+In production, messages shown to visitors are always generic; upstream detail goes to logs only. Outside production, Laravel renders the exception itself (debug page or its own error page) and the message carries the upstream detail; not found is rendered as Laravel's 404.
 
 Descriptor values are declared raw and normalised where they are used (`DescriptorFactory`): trimming, casting and defaults never belong in the project's `config/drupal.php`.

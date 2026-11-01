@@ -2,17 +2,22 @@
 
 namespace Proteo\DrupalBackend\Exceptions;
 
-use Illuminate\Http\JsonResponse;
+use Illuminate\Container\Container;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 /**
  * A failed interaction with the Drupal backend.
  *
- * Messages are generic on purpose: everything about the upstream (URL, status,
- * duration) lives in context() and so only reaches the logs.
+ * In production, messages are generic on purpose: everything about the
+ * upstream (URL, status, duration) lives in context() and so only reaches the
+ * logs. Elsewhere the message carries that context and Laravel renders the
+ * exception itself, so developers see the actual cause.
  */
 abstract class DrupalException extends RuntimeException
 {
@@ -23,7 +28,7 @@ abstract class DrupalException extends RuntimeException
         private readonly array $upstream = [],
         ?Throwable $previous = null,
     ) {
-        parent::__construct($this->publicMessage(), 0, $previous);
+        parent::__construct($this->composeMessage(), 0, $previous);
     }
 
     abstract public function status(): int;
@@ -46,8 +51,18 @@ abstract class DrupalException extends RuntimeException
         return $this->upstream;
     }
 
-    public function render(Request $request): Response|JsonResponse
+    /**
+     * Returning false hands the exception back to Laravel's own rendering.
+     */
+    public function render(Request $request): Response|false
     {
+        if (! self::inProduction()) {
+            // A missing page is not a failure: keep the 404, but through Laravel's own page.
+            return $this->status() === 404
+                ? Container::getInstance()->make(ExceptionHandler::class)->render($request, new NotFoundHttpException($this->getMessage(), $this))
+                : false;
+        }
+
         if ($request->expectsJson()) {
             return response()->json(['message' => $this->getMessage()], $this->status(), $this->headers());
         }
@@ -56,5 +71,24 @@ abstract class DrupalException extends RuntimeException
         $view = view()->first(['errors.'.$this->status(), 'drupal::error'], ['status' => $this->status(), 'message' => $this->getMessage()])->name();
 
         return response()->view($view, ['status' => $this->status(), 'message' => $this->getMessage()], $this->status(), $this->headers());
+    }
+
+    private function composeMessage(): string
+    {
+        if (self::inProduction() || $this->upstream === []) {
+            return $this->publicMessage();
+        }
+
+        return $this->publicMessage().' '.json_encode($this->upstream, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    /**
+     * Without a booted application (plain unit tests) there is nothing to hide.
+     */
+    private static function inProduction(): bool
+    {
+        $app = Container::getInstance();
+
+        return $app instanceof Application && $app->isProduction();
     }
 }

@@ -53,7 +53,7 @@ A content type's Entity class is found by name from its entity type and bundle (
 - **Entity decorators and extras.** Per-type decorators compute extra values for a batch of entities, and projects can supply their own entity subclass to add presentation helpers.
 - **SEO friendly.** Page metadata built from the descriptor's `seo` map when `ralphjsmit/laravel-seo` is installed.
 - **Validation and testing tools.** `drupal:validate` checks the descriptor against the live backend, and the package ships `FakesDrupal` and `DescriptorSmokeTests` helpers for testing a consuming project without a real Drupal.
-- **Resilient failure handling.** Upstream problems map to clear outcomes: not found (404), unavailable (503 with `Retry-After`), and bad response (502). Visitors see generic messages; upstream detail goes to the logs.
+- **Resilient failure handling.** Upstream problems map to clear outcomes: not found (404), unavailable (503 with `Retry-After`), and bad response (502). In production, visitors see generic messages on the project's `errors.{status}` view (or the package's) and upstream detail goes to the logs. In any other environment Laravel renders the exception itself, with the upstream detail in the message; not found stays a 404.
 
 ## Documentation
 

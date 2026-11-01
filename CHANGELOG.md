@@ -19,6 +19,7 @@ All notable changes to this package are documented here. The format follows [Kee
 - **Breaking:** a content type's listing and search keys move into two groups. `listing` holds `path` (was `listing_path`), `per_page` and `default_sort`; `search` holds `enabled` (was `searchable`), `title_attribute`, `sorts`, `filters`, `term_fields`, `related_term_fields` and `suggest_subtitle`. `conditions` and `includes` stay on the type, as listings and search share them. A type that is not searchable still needs `search.title_attribute` when an `equals` filter offers its entries as choices. A flat key left in place fails at boot, naming where it moved.
 - **Breaking:** `schema_version` is now `2`, matching the release; a descriptor declaring `3` fails at boot.
 - Routes are registered fixed paths first: Page routes, then listings, then item routes, with an empty `url_prefix` (a catch-all `/{alias}`) last. A catch-all type no longer shadows the routes of types declared after it, nor any Page route.
+- Backend failures (404, 502, 503) render the package's error pages only when `APP_ENV` is `production`. In any other environment Laravel renders them itself, so developers get the debug page, and the exception message includes the upstream detail (URL, status, reason). A not found is still a 404, through Laravel's own page.
 - `drupal:validate` uses the configured timeouts and lists the resolved Entity class per content type.
 - The published config is a sample bookstore (`book`, `author`, `category`).
 
