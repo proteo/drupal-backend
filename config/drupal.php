@@ -91,6 +91,25 @@ return [
     // Defaults to the source named "default", else the first one.
     'default_source' => null,
 
+    // name => one Drupal backend this site writes to (uploads). Optional; none by default. Scaffold the
+    // class that sends to one with `php artisan drupal:scaffold-destination <name>`.
+    // Every upload is authenticated: create the Drupal role and user first (see `php artisan drupal:contract`).
+    // Writes are never retried, so only `timeout` and `connect_timeout` can be set here.
+    // 'destinations' => [
+    //     'submissions' => [
+    //         // Reuse the base_url and jsonapi_path of a source above ...
+    //         'source' => 'default',
+    //         // ... or give the destination its own (declare exactly one of the two):
+    //         // 'base_url' => env('SUBMIT_BASE_URL'),
+    //         // 'jsonapi_path' => '/jsonapi',
+    //         'timeout' => null,
+    //         'connect_timeout' => null,
+    //         // Only HTTP Basic is supported. Blank values do not stop the app from booting;
+    //         // using the destination fails, and `drupal:validate` reports them.
+    //         'auth' => ['type' => 'basic', 'username' => env('SUBMIT_USERNAME'), 'password' => env('SUBMIT_PASSWORD')],
+    //     ],
+    // ],
+
     // App\Content\Node\Book first if that exists. With neither, the base Entity is used.
     'content_types' => [
 
