@@ -17,6 +17,7 @@ use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Console\DrupalContract;
 use Proteo\DrupalBackend\Console\FlushDrupalCache;
 use Proteo\DrupalBackend\Console\ScaffoldContentEntities;
+use Proteo\DrupalBackend\Console\ScaffoldDestination;
 use Proteo\DrupalBackend\Console\ValidateDrupalBackend;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
@@ -113,7 +114,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         $this->publishes([__DIR__.'/../config/drupal.php' => config_path('drupal.php')], 'drupal-backend-config');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([FlushDrupalCache::class, DrupalContract::class, ValidateDrupalBackend::class, ScaffoldContentEntities::class]);
+            $this->commands([FlushDrupalCache::class, DrupalContract::class, ValidateDrupalBackend::class, ScaffoldContentEntities::class, ScaffoldDestination::class]);
         }
 
         // Fail at boot, not on the first request, when the descriptor is broken.
