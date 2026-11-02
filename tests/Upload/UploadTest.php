@@ -5,9 +5,12 @@ namespace Proteo\DrupalBackend\Tests\Upload;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
 use Proteo\DrupalBackend\Descriptor\DescriptorFactory;
+use Proteo\DrupalBackend\Exceptions\Unauthorised;
 use Proteo\DrupalBackend\Tests\TestCase;
 use Proteo\DrupalBackend\Upload\Attributes\Destination;
 use Proteo\DrupalBackend\Upload\Attributes\Resource;
@@ -157,5 +160,57 @@ class UploadTest extends TestCase
         $this->expectExceptionMessage('needs a #[Resource] attribute');
 
         $this->upload(UnconfiguredUpload::class)->send([]);
+    }
+
+    public function test_drupals_rejection_reaches_the_form_under_the_input_fields(): void
+    {
+        Http::fake(['*' => Http::response(['errors' => [
+            ['detail' => 'title: Too short.', 'source' => ['pointer' => '/data/attributes/title']],
+            ['detail' => 'Something general.'],
+        ]], 422)]);
+
+        try {
+            $this->upload()->send(['name' => 'A']);
+            $this->fail('Expected ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['name' => ['Too short.'], 'upload' => ['Something general.']], $e->errors());
+        }
+    }
+
+    public function test_unmapped_detail_stays_out_of_the_form_in_production(): void
+    {
+        $this->app['env'] = 'production';
+        Log::spy();
+        Http::fake(['*' => Http::response(['errors' => [['detail' => 'Internal rule X.']]], 422)]);
+
+        try {
+            $this->upload()->send(['name' => 'A']);
+            $this->fail('Expected ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['upload' => ['The submission could not be accepted.']], $e->errors());
+            Log::shouldHaveReceived('warning')->once();
+        }
+    }
+
+    public function test_a_rejected_file_names_its_input_field_and_stops_the_upload(): void
+    {
+        Http::fake(['*' => Http::response(['errors' => [['detail' => 'Only pdf allowed.']]], 422)]);
+
+        try {
+            $this->upload()->send(['photo' => UploadedFile::fake()->image('me.jpg'), 'docs' => [UploadedFile::fake()->create('a.pdf', 1)]]);
+            $this->fail('Expected ValidationException.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['photo' => ['Only pdf allowed.']], $e->errors());
+            Http::assertSentCount(1);
+        }
+    }
+
+    public function test_other_failures_propagate_unchanged(): void
+    {
+        Http::fake(['*' => Http::response('', 401)]);
+
+        $this->expectException(Unauthorised::class);
+
+        $this->upload()->send(['name' => 'Ada']);
     }
 }

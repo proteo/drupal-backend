@@ -3,8 +3,11 @@
 namespace Proteo\DrupalBackend\Upload;
 
 use GuzzleHttp\Psr7\Utils;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use LogicException;
+use Proteo\DrupalBackend\Exceptions\Rejected;
 use Proteo\DrupalBackend\Upload\Attributes\Destination;
 use Proteo\DrupalBackend\Upload\Attributes\Resource;
 use Proteo\DrupalBackend\Upload\Fields\Field;
@@ -60,6 +63,18 @@ abstract class Upload
      */
     public function send(array $input): Created
     {
+        try {
+            return $this->create($input);
+        } catch (Rejected $e) {
+            throw $this->invalid($e);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function create(array $input): Created
+    {
         $resource = $this->resource();
         $path = $resource->resolvedPath(static::class);
         $client = $this->destinations->client($this->destination());
@@ -94,6 +109,37 @@ abstract class Upload
             url: $this->selfLink($response) ?? $client->resourceUrl($path, $uuid),
             document: $response,
         );
+    }
+
+    /**
+     * Drupal's messages as the form's: under the input fields they are about, the rest under `upload`.
+     */
+    private function invalid(Rejected $rejected): ValidationException
+    {
+        $fields = $this->fields();
+        $messages = [];
+
+        foreach ($rejected->messages as $drupalField => $list) {
+            $keys = array_keys(array_filter($fields, fn (Field $field, string $key): bool => $field->drupalField($key) === $drupalField, ARRAY_FILTER_USE_BOTH));
+
+            // A key that is already an input key stays where it is.
+            if ($keys === [] && isset($fields[$drupalField])) {
+                $keys = [$drupalField];
+            }
+
+            foreach ($keys !== [] ? $keys : ['upload'] as $key) {
+                $messages[$key] = [...($messages[$key] ?? []), ...$list];
+            }
+        }
+
+        // Detail Drupal gives about no field of the form stays in the log in production.
+        if (isset($messages['upload']) && app()->isProduction()) {
+            $messages['upload'] = ['The submission could not be accepted.'];
+        }
+
+        Log::warning('A Drupal destination rejected an upload.', $rejected->context());
+
+        return ValidationException::withMessages($messages);
     }
 
     private function destination(): string

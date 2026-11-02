@@ -10,7 +10,7 @@ use Throwable;
 final class Rejected extends DrupalException
 {
     /**
-     * @param  array<string, list<string>>  $messages  Drupal's messages keyed by input field; `upload` holds those matching no field.
+     * @param  array<string, list<string>>  $messages  Drupal's messages keyed by the Drupal field they are about; `''` holds those about none.
      * @param  array<string, mixed>  $upstream
      */
     public function __construct(

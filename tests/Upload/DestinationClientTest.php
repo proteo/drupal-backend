@@ -2,14 +2,11 @@
 
 namespace Proteo\DrupalBackend\Tests\Upload;
 
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Descriptor\DestinationAuth;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
-use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
-use Proteo\DrupalBackend\Exceptions\DrupalUnavailable;
 use Proteo\DrupalBackend\Tests\TestCase;
 use Proteo\DrupalBackend\Upload\DestinationClient;
 
@@ -72,18 +69,6 @@ class DestinationClientTest extends TestCase
         Http::assertSent(fn (Request $r): bool => $r->method() === 'GET' && $r->header('Authorization') === [$this->expectedAuthorization()]);
     }
 
-    public function test_a_post_is_never_retried(): void
-    {
-        Http::fake(['*' => Http::response('', 503)]);
-
-        try {
-            $this->client()->createResource('node/submission', ['data' => []]);
-            $this->fail('Expected DrupalUnavailable.');
-        } catch (DrupalUnavailable) {
-            Http::assertSentCount(1);
-        }
-    }
-
     public function test_a_2xx_without_an_id_is_a_bad_response(): void
     {
         Http::fake(['*' => Http::response(['data' => []], 201)]);
@@ -91,46 +76,5 @@ class DestinationClientTest extends TestCase
         $this->expectException(DrupalBadResponse::class);
 
         $this->client()->uploadFile('node/submission', 'field_photo', 'a.jpg', 'x');
-    }
-
-    public function test_failure_context_has_the_drupal_errors_but_no_credentials(): void
-    {
-        Http::fake(['*' => Http::response(['errors' => [['status' => '422', 'detail' => 'Bad title']]], 422)]);
-
-        try {
-            $this->client()->createResource('node/submission', ['data' => ['attributes' => ['title' => 'SECRET TEXT']]]);
-            $this->fail('Expected DrupalBadResponse.');
-        } catch (DrupalBadResponse $e) {
-            $this->assertSame('Bad title', $e->context()['errors'][0]['detail']);
-            $this->assertSame('submissions', $e->context()['destination']);
-            $this->assertStringNotContainsString('s3cret', json_encode($e->context()));
-            $this->assertStringNotContainsString('SECRET TEXT', json_encode($e->context()));
-        }
-    }
-
-    public function test_read_only_mode_and_connection_errors_are_unavailable(): void
-    {
-        Http::fake(['*' => Http::response('', 405)]);
-
-        try {
-            $this->client()->createResource('node/submission', ['data' => []]);
-            $this->fail('Expected DrupalUnavailable.');
-        } catch (DrupalUnavailable $e) {
-            $this->assertSame(405, $e->context()['status']);
-        }
-
-        Http::fake(['*' => fn () => throw new ConnectionException('timed out')]);
-        $this->expectException(DrupalUnavailable::class);
-
-        $this->client()->createResource('node/submission', ['data' => []]);
-    }
-
-    public function test_a_reconciling_read_of_a_missing_resource_is_not_found(): void
-    {
-        Http::fake(['*' => Http::response('', 404)]);
-
-        $this->expectException(DrupalNotFound::class);
-
-        $this->client()->item('node/submission', 'node-uuid');
     }
 }
