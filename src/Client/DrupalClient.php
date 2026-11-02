@@ -8,6 +8,7 @@ use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Proteo\DrupalBackend\Descriptor\DestinationAuth;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Exceptions\DrupalUnavailable;
@@ -15,6 +16,8 @@ use Throwable;
 
 /**
  * Typed access to Drupal's JSON:API. Request independent and uncached.
+ *
+ * Anonymous unless given credentials; it only ever reads.
  */
 final readonly class DrupalClient
 {
@@ -25,6 +28,7 @@ final readonly class DrupalClient
         private int $connectTimeout = 3,
         private int $retries = 2,
         private int $retryDelayMs = 200,
+        private ?DestinationAuth $auth = null,
     ) {}
 
     /**
@@ -217,6 +221,10 @@ final readonly class DrupalClient
      */
     private function configure(PendingRequest $request, int $retries, int &$attempts): PendingRequest
     {
+        if ($this->auth !== null) {
+            $request = $this->auth->applyTo($request);
+        }
+
         $request->connectTimeout($this->connectTimeout)
             ->timeout($this->timeout)
             ->retry(

@@ -37,6 +37,7 @@ use Proteo\DrupalBackend\Search\NativeQueries;
 use Proteo\DrupalBackend\Search\NativeSearchBackend;
 use Proteo\DrupalBackend\Search\SearchBackend;
 use Proteo\DrupalBackend\Search\TermSanitiser;
+use Proteo\DrupalBackend\Upload\DestinationManager;
 use Proteo\DrupalBackend\Validation\BackendValidator;
 use Psr\Log\LoggerInterface;
 
@@ -61,6 +62,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         $this->app->singleton(Descriptor::class, fn ($app) => $app->make(DescriptorLoader::class)->load($app['config']->get('drupal')));
 
         $this->app->singleton(DrupalManager::class);
+        $this->app->singleton(DestinationManager::class);
 
         // Code that wants no particular Source gets the default one.
         $this->app->singleton(CachedDrupal::class, fn ($app) => $app->make(DrupalManager::class)->source());
