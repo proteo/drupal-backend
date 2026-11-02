@@ -19,6 +19,7 @@ final class DescriptorSchema
     public const array SECTIONS = [
         '',
         'sources.*',
+        'destinations.*',
         'search',
         'routes',
         'cache_flush_webhook',
@@ -81,6 +82,15 @@ final class DescriptorSchema
             'retry_delay_ms' => true,
         ];
 
+        $destination = [
+            'source' => true,
+            'base_url' => true,
+            'jsonapi_path' => true,
+            'timeout' => true,
+            'connect_timeout' => true,
+            'auth' => ['type' => true, 'username' => true, 'password' => true],
+        ];
+
         $type = [
             'role' => true,
             'entity_type' => true,
@@ -126,6 +136,7 @@ final class DescriptorSchema
             'schema_version' => true,
             'sources' => ['*' => $source],
             'default_source' => true,
+            'destinations' => ['*' => $destination],
             'content_types' => ['*' => $type],
             'search' => [
                 'enabled' => true,

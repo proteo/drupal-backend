@@ -14,6 +14,7 @@ final readonly class Descriptor
     /**
      * @param  array<string, Source>  $sources
      * @param  array<string, ContentType>  $contentTypes
+     * @param  array<string, Destination>  $destinations
      */
     public function __construct(
         public array $sources,
@@ -26,6 +27,7 @@ final readonly class Descriptor
         public HttpConfig $http = new HttpConfig,
         public CacheConfig $cache = new CacheConfig,
         public RelatedConfig $related = new RelatedConfig,
+        public array $destinations = [],
         public int $schemaVersion = self::SCHEMA_VERSION,
     ) {}
 
@@ -37,6 +39,11 @@ final readonly class Descriptor
     public function source(string $name): Source
     {
         return $this->sources[$name] ?? throw new InvalidArgumentException("Unknown source [$name].");
+    }
+
+    public function destination(string $name): Destination
+    {
+        return $this->destinations[$name] ?? throw new InvalidArgumentException("Unknown destination [$name].");
     }
 
     /**

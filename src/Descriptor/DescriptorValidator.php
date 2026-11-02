@@ -34,6 +34,7 @@ class DescriptorValidator
 
         $this->settings($descriptor, $problems);
         $this->sources($descriptor, $problems);
+        $this->destinations($descriptor, $problems);
 
         foreach ($descriptor->contentTypes as $type) {
             $this->contentType($descriptor, $type, $capabilities, $problems);
@@ -96,6 +97,35 @@ class DescriptorValidator
                     $problems[] = "sources.$source->name.flush_cache.also.sources: unknown source [$other].";
                 }
             }
+        }
+    }
+
+    /**
+     * Blank credentials are not a problem here: they depend on the environment and are reported on first use.
+     *
+     * @param  list<string>  $problems
+     */
+    private function destinations(Descriptor $descriptor, array &$problems): void
+    {
+        foreach ($descriptor->destinations as $destination) {
+            $at = "destinations.$destination->name";
+
+            if ($destination->source !== null && ! isset($descriptor->sources[$destination->source])) {
+                $problems[] = "$at.source: unknown source [$destination->source].";
+            }
+
+            if ($destination->source !== null && $destination->declaresBaseUrl) {
+                $problems[] = "$at: declare either source or base_url, not both.";
+            } elseif ($destination->source === null && ! $destination->declaresBaseUrl) {
+                $problems[] = "$at: declare either source (to reuse a source's address) or base_url.";
+            }
+
+            if ($destination->baseUrl !== null && preg_match('#^https?://[^/\s]+#i', $destination->baseUrl) !== 1) {
+                $problems[] = "$at.base_url: [$destination->baseUrl] must start with http:// or https:// and name a host.";
+            }
+
+            $source = $destination->source !== null ? ($descriptor->sources[$destination->source]->overrides ?? []) : [];
+            array_push($problems, ...$descriptor->http->with($source, $at)->with($destination->overrides, $at)->problems($at));
         }
     }
 

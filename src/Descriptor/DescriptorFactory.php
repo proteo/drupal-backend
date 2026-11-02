@@ -36,6 +36,11 @@ class DescriptorFactory
             $sources[(string) $name] = $this->source((string) $name, $this->array($source, "sources.$name"));
         }
 
+        $destinations = [];
+        foreach ($this->map($config, 'destinations') as $name => $destination) {
+            $destinations[(string) $name] = $this->destination((string) $name, $this->array($destination, "destinations.$name"), $sources);
+        }
+
         $default = $config['default_source'] ?? (isset($sources['default']) ? 'default' : array_key_first($sources));
 
         $types = [];
@@ -54,6 +59,7 @@ class DescriptorFactory
             http: HttpConfig::from($config),
             cache: CacheConfig::from($this->map($config, 'cache')),
             related: RelatedConfig::from($this->map($config, 'related')),
+            destinations: $destinations,
         );
     }
 
@@ -75,6 +81,57 @@ class DescriptorFactory
             webhookTolerance: isset($webhook['tolerance']) ? (int) $webhook['tolerance'] : null,
             flushAlsoSources: array_values(array_map('strval', (array) ($flush['sources'] ?? []))),
             overrides: $this->httpOverrides($data, "sources.$name"),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, Source>  $sources
+     */
+    private function destination(string $name, array $data, array $sources): Destination
+    {
+        $at = "destinations.$name";
+
+        if (($writes = array_intersect(['retries', 'retry_delay_ms'], array_keys($data))) !== []) {
+            throw InvalidDescriptor::because($at.'.'.reset($writes), 'writes are never retried (a repeated POST could create the content twice); only [timeout, connect_timeout] may be set');
+        }
+
+        $sourceName = RawValue::nullableString($data, 'source', $at);
+        $source = $sourceName === null ? null : ($sources[$sourceName] ?? null);
+        $declaresBaseUrl = array_key_exists('base_url', $data);
+        $ownBaseUrl = RawValue::nullableString($data, 'base_url', $at);
+
+        return new Destination(
+            name: $name,
+            auth: $this->destinationAuth($this->map($data, 'auth'), $data, $at),
+            source: $sourceName,
+            baseUrl: $source?->baseUrl ?? ($ownBaseUrl === null ? null : rtrim($ownBaseUrl, '/')),
+            jsonapiPath: $source !== null ? $source->jsonapiPath : '/'.(trim((string) ($data['jsonapi_path'] ?? ''), '/') ?: 'jsonapi'),
+            declaresBaseUrl: $declaresBaseUrl,
+            overrides: $this->httpOverrides(array_intersect_key($data, array_flip(Destination::HTTP_KEYS)), $at),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $auth
+     * @param  array<string, mixed>  $entry  The whole Destination entry, to tell a missing `auth` from an empty one.
+     */
+    private function destinationAuth(array $auth, array $entry, string $at): DestinationAuth
+    {
+        if (! isset($entry['auth'])) {
+            throw InvalidDescriptor::because("$at.auth", 'required: every upload is authenticated, e.g. [\'type\' => \'basic\', \'username\' => env(\'X\'), \'password\' => env(\'Y\')]');
+        }
+
+        $type = $this->enum(AuthType::class, $auth['type'] ?? AuthType::Basic->value, "$at.auth.type");
+
+        if (($extra = array_diff(array_keys($auth), ['type', ...$type->keys()])) !== []) {
+            throw InvalidDescriptor::because("$at.auth", sprintf('[%s] is not a key of auth type [%s]; it takes [%s]', implode(', ', $extra), $type->value, implode(', ', $type->keys())));
+        }
+
+        return new DestinationAuth(
+            type: $type,
+            username: RawValue::nullableString($auth, 'username', "$at.auth"),
+            password: RawValue::nullableString($auth, 'password', "$at.auth"),
         );
     }
 
