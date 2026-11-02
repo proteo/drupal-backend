@@ -108,4 +108,39 @@ class ContractTest extends DescriptorTestCase
 
         $this->artisan('drupal:contract')->expectsOutputToContain('# Drupal contract')->assertSuccessful();
     }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function withDestination(): array
+    {
+        $config = $this->fixture('conference');
+        $config['destinations'] = ['submissions' => [
+            'source' => 'default',
+            'auth' => ['type' => 'basic', 'username' => 'secret-user', 'password' => 'secret-pass'],
+        ]];
+
+        return $config;
+    }
+
+    public function test_destinations_are_described_without_credentials(): void
+    {
+        $markdown = $this->markdown($this->withDestination());
+
+        $this->assertStringContainsString("## Destinations\n\n### `submissions`", $markdown);
+        $this->assertStringContainsString('- Auth: basic', $markdown);
+        $this->assertStringContainsString('HTTP Basic Authentication (core)', $markdown);
+        $this->assertStringContainsString('JSON:API in read-write mode (not verifiable by drupal:validate)', $markdown);
+        $this->assertStringContainsString('Cron runs', $markdown);
+        $this->assertStringNotContainsString('secret-user', $markdown);
+        $this->assertStringNotContainsString('secret-pass', $markdown);
+    }
+
+    public function test_without_destinations_the_contract_has_no_write_requirements(): void
+    {
+        $markdown = $this->markdown($this->fixture('conference'));
+
+        $this->assertStringNotContainsString('## Destinations', $markdown);
+        $this->assertStringNotContainsString('HTTP Basic', $markdown);
+    }
 }
