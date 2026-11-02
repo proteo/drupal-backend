@@ -26,7 +26,7 @@ use Throwable;
 
 /**
  * Checks a live backend against the descriptor, per Source and cheapest check
- * first. When a Source's JSON:API root is unreachable nothing else is tried
+ * first, then each Destination. When a Source's JSON:API root is unreachable nothing else is tried
  * for it, since every later check would fail for the same reason.
  */
 class BackendValidator
@@ -80,6 +80,15 @@ class BackendValidator
             array_push($results, ...$this->extensionChecks(new CheckContext($this->descriptor, $source, $client, $only)));
 
             $results[] = $this->webhook($source);
+        }
+
+        // Naming a Source narrows the run to it, so Destinations are skipped.
+        if ($only === null) {
+            $checks = new DestinationChecks($this->descriptor);
+
+            foreach ($this->descriptor->destinations as $destination) {
+                array_push($results, ...$checks->run($destination));
+            }
         }
 
         if ($only === null && $this->container !== null) {
