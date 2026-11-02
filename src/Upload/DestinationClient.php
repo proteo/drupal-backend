@@ -84,6 +84,14 @@ class DestinationClient
         return $this->reader->item($resource, $uuid);
     }
 
+    /**
+     * Where a created resource lives, for when Drupal's response carries no link.
+     */
+    public function resourceUrl(string $resource, string $uuid): string
+    {
+        return $this->url("$resource/$uuid");
+    }
+
     private function url(string $path): string
     {
         return $this->baseUrl.$this->jsonapiPath.'/'.ltrim($path, '/');
