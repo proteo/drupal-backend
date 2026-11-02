@@ -25,6 +25,10 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 The vocabulary a project uses to describe its Drupal content to the frontend system.
 
 - **Source**: one Drupal backend connection. Every content type belongs to exactly one Source; one is the default.
+- **Destination**: a Drupal backend written to, with the credentials to do it (HTTP Basic). Declared under `destinations` in the descriptor; may reuse a Source's address. Writes are never cached or retried (except a file's temporary upload).
+- **Upload**: a code-defined endpoint class (`Upload`) with a Destination, a resource type and its fields. `send()` stores files first, then creates the resource under a client-chosen UUID; no rollback, no delete.
+- **Rejected**: the failure kind for Drupal refusing submitted data (422); its field messages reach the form as a `ValidationException`.
+- **Unauthorised**: the failure kind for the upload user being refused (401, or 403 on a write); a configuration problem, never shown in detail to visitors.
 - **Content type**: one Drupal (entity type, bundle) pair, such as `node/talk` or `taxonomy_term/tracks`. Has a resource type (derived as `entity-type--bundle`), and a native collection. A vocabulary is a `taxonomy_term` bundle, so each vocabulary is its own content type and a project may declare any number of them.
 - **Role**: how the system treats a content type, derived from its entity type. **Primary**: an entity of type `node` served in its own right with an item page and a listing; searchable unless configured otherwise (Talk, Workshop). **Facet**: an entity of any non-node type, subordinate to nodes, with no count and no tie to one Primary (Topic, Track, Slides). **Page**: a static item page with no listing (About). **Reference**: fetched only through a Field of another content type, possibly on another Source, optional and failing soft to nothing (Review).
 - **Field**: a frontend-named property sourced from a Drupal field path. Views and components only ever see frontend names.
