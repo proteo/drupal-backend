@@ -42,6 +42,16 @@ final readonly class JsonApiDocument
     }
 
     /**
+     * Every included resource of one JSON:API resource type, in document order.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function includedOfType(string $resourceType): array
+    {
+        return array_values($this->included[$resourceType] ?? []);
+    }
+
+    /**
      * The included resource a relationship points to, in document order.
      * Linkage to resources that were not included is skipped.
      *

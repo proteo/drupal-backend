@@ -66,12 +66,13 @@ class ContentMapper
 
     /**
      * @param  array<string, mixed>  $resource
+     * @param  array<string, Entity>  $bound  Entities the type's wildcard segments resolved to, by wildcard name.
      *
      * @throws DrupalBadResponse
      */
-    public function map(string $contentType, array $resource, JsonApiDocument $document): Entity
+    public function map(string $contentType, array $resource, JsonApiDocument $document, array $bound = []): Entity
     {
-        return $this->build($this->descriptor->contentType($contentType), $resource, $document, []);
+        return $this->build($this->descriptor->contentType($contentType), $resource, $document, [], $bound);
     }
 
     /**
@@ -100,8 +101,9 @@ class ContentMapper
     /**
      * @param  array<string, mixed>  $resource
      * @param  list<string>  $trail  Resources being mapped above this one, which a cyclic relation must not revisit.
+     * @param  array<string, Entity>  $bound
      */
-    private function build(ContentType $type, array $resource, JsonApiDocument $document, array $trail): Entity
+    private function build(ContentType $type, array $resource, JsonApiDocument $document, array $trail, array $bound = []): Entity
     {
         $source = $this->descriptor->source($type->source);
         $attributes = is_array($resource['attributes'] ?? null) ? $resource['attributes'] : [];
@@ -122,7 +124,7 @@ class ContentMapper
             $id,
             // Only a type with an alias has a path; a paragraph or media entity has none.
             $type->hasAlias() ? ItemPath::resolve($type, $resource) : null,
-            $values,
+            $values + $bound,
             $extras = $this->extrasOf($document),
         );
 

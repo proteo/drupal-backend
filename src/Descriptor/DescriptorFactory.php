@@ -218,7 +218,7 @@ class DescriptorFactory
             collectionPath: isset($data['collection_path']) && trim((string) $data['collection_path'], '/') !== ''
                 ? trim((string) $data['collection_path'], '/')
                 : $entityType.'/'.$bundle,
-            urlPrefix: trim((string) ($data['url_prefix'] ?? $key), '/'),
+            pathStructure: isset($data['path_structure']) ? PathStructure::parse($data['path_structure'], "$at.path_structure") : PathStructure::default($key),
             aliasPrefix: trim((string) ($data['alias_prefix'] ?? $key), '/'),
             listingPath: isset($listing['path']) ? '/'.trim((string) $listing['path'], '/') : null,
             fields: $fields,
@@ -245,7 +245,7 @@ class DescriptorFactory
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
             pathSource: $reserved['path'] ?? null,
             internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
-            served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['url_prefix']) || isset($listing['path'])),
+            served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['path_structure']) || isset($listing['path'])),
         );
     }
 

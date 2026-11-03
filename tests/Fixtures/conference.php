@@ -31,7 +31,7 @@ return [
         'talk' => [
             'entity_type' => 'node',
             'bundle' => 'talk',
-            'url_prefix' => 'talk',
+            'path_structure' => 'talk/{alias}',
             'alias_prefix' => '',
             'listing' => [
                 'path' => '/talks',
@@ -81,7 +81,7 @@ return [
         'workshop' => [
             'entity_type' => 'node',
             'bundle' => 'workshop',
-            'url_prefix' => 'workshop',
+            'path_structure' => 'workshop/{alias}',
             'alias_prefix' => '',
             'listing' => [
                 'path' => '/workshops',
@@ -107,7 +107,7 @@ return [
         'speaker' => [
             'entity_type' => 'node',
             'bundle' => 'speaker',
-            'url_prefix' => 'speaker',
+            'path_structure' => 'speaker/{alias}',
             'alias_prefix' => '',
             'search' => [
                 'enabled' => false,
@@ -191,7 +191,7 @@ return [
             'role' => 'page',
             'entity_type' => 'node',
             'bundle' => 'page',
-            'url_prefix' => '',
+            'path_structure' => '{alias}',
             'alias_prefix' => '',
             'fields' => [
                 'path' => ['source' => 'path'],

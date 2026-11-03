@@ -26,6 +26,8 @@ class ContentFetcher
 
     private const int OPTIONS_CAP = 200;
 
+    private ?WildcardResolver $resolver = null;
+
     public function __construct(
         private readonly DrupalManager $drupal,
         private readonly Descriptor $descriptor,
@@ -33,25 +35,43 @@ class ContentFetcher
     ) {}
 
     /**
+     * @param  array<string, string>  $wildcards  Wildcard name to value; every wildcard of the type's path structure is required.
+     *
      * @throws InvalidArgumentException
      * @throws \JsonException
+     * @throws DrupalNotFound When the item, or any wildcard's entity, does not exist.
      */
-    public function item(string $contentType, string $alias): Entity
+    public function item(string $contentType, string $alias, array $wildcards = []): Entity
     {
         $type = $this->descriptor->contentType($contentType);
         $drupal = $this->drupalFor($type);
 
-        // Drupal's own path is never under the alias prefix.
-        $prefix = $type->aliasPrefix === '' || SystemPath::matches($alias) ? '' : $type->aliasPrefix.'/';
-        $path = (new PathResolver($drupal))->resolve('/'.$prefix.ltrim($alias, '/'), $type->resourceType(), $type->bundle);
+        // Drupal's own path is never under the alias prefix; wildcard values sit between the two.
+        $segments = [];
+        if ($type->aliasPrefix !== '' && ! SystemPath::matches($alias)) {
+            $segments[] = $type->aliasPrefix;
+        }
+        foreach ($type->pathStructure->wildcards() as $name) {
+            $segments[] = $wildcards[$name] ?? throw new InvalidArgument("Missing value for wildcard [$name] of content type [$contentType].");
+        }
+        $segments[] = ltrim($alias, '/');
+
+        $path = (new PathResolver($drupal))->resolve('/'.implode('/', $segments), $type->resourceType(), $type->bundle);
 
         $query = ($include = $type->include('item')) === '' ? [] : ['include' => $include];
         $response = $drupal->item($path->resource(), $path->uuid(), $query);
 
-        $entity = $this->content->map($contentType, $response->data(), $response->document);
+        $bound = $this->wildcards()->resolve($type, $wildcards, $response->document);
+
+        $entity = $this->content->map($contentType, $response->data(), $response->document, $bound);
         $this->content->decorate($response->document);
 
         return $entity;
+    }
+
+    private function wildcards(): WildcardResolver
+    {
+        return $this->resolver ??= new WildcardResolver($this->descriptor, $this->content, $this->drupalFor(...));
     }
 
     /**

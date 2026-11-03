@@ -97,7 +97,7 @@ final class DescriptorSchema
             'bundle' => true,
             'source' => true,
             'collection_path' => true,
-            'url_prefix' => true,
+            'path_structure' => true,
             'alias_prefix' => true,
             'listing' => ['path' => true, 'per_page' => true, 'default_sort' => true],
             'fields' => ['*' => ['source' => true, 'type' => true, 'required' => true, 'length' => true]],

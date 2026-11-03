@@ -206,11 +206,49 @@ class ContractGenerator
         }
 
         return [
+            ...$this->pathLines($type),
+            ...$this->wildcardLines($type),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pathLines(ContentType $type): array
+    {
+        return [
             "- [ ] Path: attribute `$type->pathSource` (string alias, or core's `{alias, pid, langcode}` object). Required.",
             $type->internalIdSource() === null
                 ? '- Items without an alias fail with a bad response; declare `fields.nid` / `fields.tid` and expose `drupal_internal__nid` / `__tid` to serve them at their system path.'
                 : "- [ ] Internal id: attribute `{$type->internalIdSource()}` (`drupal_internal__nid` / `__tid` exposed). Items without an alias are served at their system path.",
         ];
+    }
+
+    /**
+     * What wildcard segments ask of Drupal: a line on the type that has them, and one on each type they bind.
+     *
+     * @return list<string>
+     */
+    private function wildcardLines(ContentType $type): array
+    {
+        $lines = [];
+        $names = $type->pathStructure->wildcards();
+
+        if ($names !== []) {
+            $prefix = $type->aliasPrefix === '' ? '' : $type->aliasPrefix.'/';
+            $placeholders = implode('/', array_map(fn (string $name): string => "<$name>", $names));
+            $structure = $type->pathStructure->routeUri();
+
+            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `/<alias_prefix>/$placeholders/<alias>` (here `/$prefix$placeholders/<alias>`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.";
+        }
+
+        foreach ($this->descriptor->contentTypes as $binder) {
+            if (in_array($type->key, $binder->pathStructure->wildcards(), true)) {
+                $lines[] = "- [ ] Bound by `$binder->key` through `{{$type->key}}`: the item for each value used in a `$binder->key` path must exist at `/<alias_prefix>/<value>`. A title that slugs to the value lets the item be reused from the include; otherwise it is fetched.";
+            }
+        }
+
+        return $lines;
     }
 
     /**

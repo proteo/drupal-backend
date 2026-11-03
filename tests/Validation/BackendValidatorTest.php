@@ -530,4 +530,51 @@ class BackendValidatorTest extends DescriptorTestCase
 
         $this->assertSame([], array_filter($this->results('default'), fn (CheckResult $r): bool => $r->scope === 'extensions'));
     }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function postSample(string $path = '/php/dune', array $overrides = []): void
+    {
+        $post = ['type' => 'node--post', 'id' => 'e34b1bd7-3e4a-4fd4-95e3-1eb97741f0ce', 'attributes' => ['title' => 'Dune', 'path' => $path]];
+        $topic = ['type' => 'taxonomy_term--topic', 'id' => '0c9a6f0e-6f0c-4a52-9d2a-3a8fa4a1a001', 'attributes' => ['name' => 'PHP', 'path' => '/topics/php']];
+
+        $this->backend($overrides + [
+            '/node/post' => Http::response(['data' => [$post], 'included' => []]),
+            'translate-path?path=/topics/php' => Http::response([
+                'jsonapi' => ['individual' => 'https://blog.test/jsonapi/taxonomy_term/topic/'.$topic['id'], 'resourceName' => 'taxonomy_term--topic'],
+                'entity' => ['bundle' => 'topic'],
+            ]),
+            '/taxonomy_term/topic/'.$topic['id'] => Http::response(['data' => $topic]),
+        ]);
+    }
+
+    public function test_a_wildcard_that_resolves_through_the_fetch_passes(): void
+    {
+        $this->useFixture('blog');
+        $this->postSample();
+
+        $this->assertStatus(CheckStatus::Pass, 'post', 'Path structure');
+        $result = $this->assertStatus(CheckStatus::Pass, 'post', 'Wildcard topic');
+        $this->assertSame('ok (fetched)', $result->found);
+        $this->assertStringContainsString('/topics/php', $result->expected);
+    }
+
+    public function test_a_sample_path_that_does_not_fit_the_structure_fails(): void
+    {
+        $this->useFixture('blog');
+        $this->postSample('/dune');
+
+        $result = $this->assertStatus(CheckStatus::Fail, 'post', 'Path structure');
+        $this->assertStringContainsString('contract section', $result->hint);
+    }
+
+    public function test_a_wildcard_that_does_not_resolve_fails(): void
+    {
+        $this->useFixture('blog');
+        $this->postSample(overrides: ['translate-path?path=/topics/php' => Http::response(['message' => 'nope'], 404)]);
+
+        $result = $this->assertStatus(CheckStatus::Fail, 'post', 'Wildcard topic');
+        $this->assertStringContainsString('contract section', $result->hint);
+    }
 }

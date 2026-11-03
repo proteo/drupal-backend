@@ -2,6 +2,7 @@
 
 namespace Proteo\DrupalBackend\Tests\Descriptor;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Descriptor\FieldType;
 use Proteo\DrupalBackend\Descriptor\FilterType;
 use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
@@ -41,7 +42,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $track = $descriptor->contentType('track');
         $this->assertSame('taxonomy_term--tracks', $track->resourceType());
         $this->assertSame('taxonomy_term/track', $track->collectionPath);
-        $this->assertSame('track', $track->urlPrefix);
+        $this->assertSame('track/{alias}', $track->pathStructure->routeUri());
         $this->assertSame('track', $track->aliasPrefix);
         $this->assertFalse($track->hasListing());
         $this->assertSame('default', $track->source);
@@ -56,7 +57,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $talk = $this->descriptor($this->fixture('conference'))->contentType('talk');
 
         $this->assertSame('', $talk->aliasPrefix);
-        $this->assertSame('talk', $talk->urlPrefix);
+        $this->assertSame('talk/{alias}', $talk->pathStructure->routeUri());
     }
 
     public function test_a_primary_is_searchable_and_a_reference_is_optional_by_default(): void
@@ -265,7 +266,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
     {
         $config = $this->fixture('conference');
         $config['content_types']['asset'] = ['entity_type' => 'media', 'bundle' => 'document'];
-        $config['content_types']['block'] = ['entity_type' => 'paragraph', 'bundle' => 'block', 'url_prefix' => 'blocks'];
+        $config['content_types']['block'] = ['entity_type' => 'paragraph', 'bundle' => 'block', 'path_structure' => 'blocks/{alias}'];
 
         $descriptor = $this->descriptor($config);
 
@@ -324,6 +325,56 @@ class DescriptorFactoryTest extends DescriptorTestCase
 
         $this->expectException(InvalidDescriptor::class);
         $this->expectExceptionMessage('content_types.track.native_collection: rename it `collection_path`');
+
+        $this->descriptor($config);
+    }
+
+    public function test_the_url_prefix_key_is_removed_and_points_at_path_structure(): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['track']['url_prefix'] = 'track';
+
+        $this->expectException(InvalidDescriptor::class);
+        $this->expectExceptionMessage('content_types.track.url_prefix: rename it `path_structure`');
+
+        $this->descriptor($config);
+    }
+
+    public function test_an_omitted_path_structure_is_the_type_key_as_a_literal(): void
+    {
+        $config = $this->fixture('conference');
+        unset($config['content_types']['track']['path_structure']);
+
+        $this->assertSame('track/{alias}', $this->descriptor($config)->contentType('track')->pathStructure->routeUri());
+    }
+
+    /**
+     * @return array<string, array{mixed, string}>
+     */
+    public static function invalidPathStructures(): array
+    {
+        return [
+            'not a string' => [['x'], 'a string is required'],
+            'empty' => ['', 'an empty prefix is now written `{alias}`'],
+            'only slashes' => ['/', 'must not be empty'],
+            'empty segment' => ['a//{alias}', 'has an empty segment'],
+            'no alias' => ['book', 'exactly once, as its last segment'],
+            'alias not last' => ['{alias}/book', 'exactly once, as its last segment'],
+            'alias repeated' => ['{alias}/{alias}', 'exactly once, as its last segment'],
+            'text and braces' => ['book-{x}/{alias}', 'must be a plain literal or exactly `{name}`'],
+            'unclosed brace' => ['{x/{alias}', 'must be a plain literal or exactly `{name}`'],
+        ];
+    }
+
+    #[DataProvider('invalidPathStructures')]
+    public function test_an_invalid_path_structure_fails_naming_the_fix(mixed $value, string $message): void
+    {
+        $config = $this->fixture('conference');
+        $config['content_types']['track']['path_structure'] = $value;
+
+        $this->expectException(InvalidDescriptor::class);
+        $this->expectExceptionMessage('[content_types.track.path_structure]');
+        $this->expectExceptionMessage($message);
 
         $this->descriptor($config);
     }

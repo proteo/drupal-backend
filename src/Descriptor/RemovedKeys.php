@@ -13,7 +13,7 @@ final class RemovedKeys
     public const array ENFORCED = [
         'facet_of', 'count_field', 'any_flag', 'link',
         'search.index', 'search.index_lookup_pages', 'search.match_strategy', 'match_strategy', 'index_bundle', 'index_fields',
-        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity', 'native_collection',
+        'index_field', 'boolean.index', 'condition.index', 'index_title_field', 'related', 'entity', 'native_collection', 'url_prefix',
         ...self::LISTING_KEYS, ...self::SEARCH_KEYS,
     ];
 
@@ -43,6 +43,7 @@ final class RemovedKeys
         'index_title_field' => 'rename it `search.title_attribute`',
         'entity' => 'drop it: the Entity class is found by name from `entity_type` and `bundle`, e.g. `App\\Content\\Book` for `node/book`',
         'native_collection' => 'rename it `collection_path` and give the full path under `jsonapi_path`, e.g. `taxonomy_term/track` for `track`; drop it when that is `{entity_type}/{bundle}`',
+        'url_prefix' => 'rename it `path_structure` and end it with `{alias}`: `\'talk\'` becomes `\'talk/{alias}\'`, an empty one becomes `\'{alias}\'`',
         'related' => 'drop it and pass `:criteria`, `:types`, `:limit` and `:order` to `<x-drupal::related>`, or build a `RelatedRequest` at the call site',
         'listing_path' => 'move it to `listing.path`',
         'per_page' => 'move it to `listing.per_page`',
@@ -89,7 +90,7 @@ final class RemovedKeys
                 continue;
             }
 
-            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity', 'native_collection', ...self::LISTING_KEYS, ...self::SEARCH_KEYS] as $name) {
+            foreach (['facet_of', 'count_field', 'match_strategy', 'index_bundle', 'index_fields', 'index_title_field', 'related', 'entity', 'native_collection', 'url_prefix', ...self::LISTING_KEYS, ...self::SEARCH_KEYS] as $name) {
                 if (array_key_exists($name, $type)) {
                     $report($name, "content_types.$key.$name");
                 }

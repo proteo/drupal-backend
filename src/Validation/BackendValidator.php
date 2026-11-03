@@ -7,10 +7,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
+use Proteo\DrupalBackend\Client\JsonApiDocument;
+use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
 use Proteo\DrupalBackend\Content\SystemPath;
+use Proteo\DrupalBackend\Content\WildcardResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorSchema;
@@ -343,7 +346,7 @@ class BackendValidator
                 continue;
             }
 
-            array_push($results, ...$this->path($type, $item, $samples), ...$this->shape($type, $item));
+            array_push($results, ...$this->path($type, $item, $samples), ...$this->shape($type, $item), ...$this->wildcards($type, $item, $response->document));
         }
 
         return $results;
@@ -387,6 +390,60 @@ class BackendValidator
             $results[] = $internalId === null
                 ? new CheckResult(CheckStatus::Fail, $type->key, 'Internal id', "attribute `$internalIdSource`", 'absent or not a positive integer', "Expose `drupal_internal__{$type->internalIdKey()}` or fix `fields.{$type->internalIdKey()}`; $contract.")
                 : new CheckResult(CheckStatus::Pass, $type->key, 'Internal id', "attribute `$internalIdSource`", 'ok');
+        }
+
+        return $results;
+    }
+
+    /**
+     * For a type with wildcards: the sample's path must fit the path structure, and each wildcard value taken
+     * from it must resolve to an entity of its type, as the item route would. Uncached clients are used, since
+     * validation never reads cache.
+     *
+     * @param  array<string, mixed>  $item
+     * @return list<CheckResult>
+     */
+    private function wildcards(ContentType $type, array $item, JsonApiDocument $document): array
+    {
+        $names = $type->pathStructure->wildcards();
+
+        if ($names === [] || ! $type->hasAlias() || $this->container === null) {
+            return [];
+        }
+
+        $contract = "contract section \"Content type `$type->key`\"";
+        $expected = "alias `{$type->pathStructure->routeUri()}` with an alias prefix of `$type->aliasPrefix`";
+
+        try {
+            $path = ItemPath::alias($type, $item);
+        } catch (DrupalBadResponse) {
+            return [];
+        }
+
+        $parts = $path === null ? null : $type->splitPath($path);
+
+        if ($parts === null) {
+            return [new CheckResult(CheckStatus::Fail, $type->key, 'Path structure', $expected, $path === null ? 'no alias' : "`$path` does not fit", "Give items an alias of the form `/<alias_prefix>/<wildcards>/<alias>`; $contract.")];
+        }
+
+        $results = [new CheckResult(CheckStatus::Pass, $type->key, 'Path structure', $expected, "ok (`$path`)")];
+        $resolver = new WildcardResolver(
+            $this->descriptor,
+            $this->container->make(ContentMapper::class),
+            fn (ContentType $target): DrupalClient => $this->drupal->client($this->descriptor->source($target->source)),
+        );
+
+        foreach ($names as $name) {
+            $target = $this->descriptor->contentType($name);
+            $value = $parts['wildcards'][$name];
+            $wanted = "a `{$target->resourceType()}` resource at `/".($target->aliasPrefix === '' ? '' : $target->aliasPrefix.'/')."$value`";
+
+            try {
+                $via = $resolver->resolveOne($type, $name, $value, $document)['via'];
+                $results[] = new CheckResult(CheckStatus::Pass, $type->key, "Wildcard $name", $wanted, "ok ($via)");
+            } catch (DrupalException $e) {
+                $results[] = new CheckResult(CheckStatus::Fail, $type->key, "Wildcard $name", $wanted, $this->describe($e), "Create the `$name` item at that alias, or fix the path; $contract.");
+            }
         }
 
         return $results;

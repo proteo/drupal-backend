@@ -10,7 +10,7 @@ use Psr\SimpleCache\InvalidArgumentException;
  */
 final readonly class PathResolver
 {
-    public function __construct(private CachedDrupal $drupal) {}
+    public function __construct(private CachedDrupal|DrupalClient $drupal) {}
 
     /**
      * @throws InvalidArgumentException

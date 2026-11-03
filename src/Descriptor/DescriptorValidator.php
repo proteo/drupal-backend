@@ -42,7 +42,7 @@ class DescriptorValidator
 
         $this->pages($descriptor, $problems);
         $this->listings($descriptor, $problems);
-        $this->catchAll($descriptor, $problems);
+        $this->shapes($descriptor, $problems);
         $this->search($descriptor, $capabilities, $problems);
 
         return $problems;
@@ -135,6 +135,12 @@ class DescriptorValidator
     private function contentType(Descriptor $descriptor, ContentType $type, ?Capabilities $capabilities, array &$problems): void
     {
         $at = "content_types.$type->key";
+
+        if (in_array($type->key, ['alias', 'contentType'], true)) {
+            $problems[] = "$at: [$type->key] is a route parameter name and cannot be a content type key.";
+        }
+
+        $this->wildcards($descriptor, $type, $problems);
 
         if (! isset($descriptor->sources[$type->source])) {
             $problems[] = "$at.source: unknown source [$type->source].";
@@ -439,24 +445,87 @@ class DescriptorValidator
     }
 
     /**
-     * An empty `url_prefix` registers `/{alias}`, which matches anything, so a second one is never reached.
+     * Wildcard segments: where they may appear and what they may name.
      *
      * @param  list<string>  $problems
      */
-    private function catchAll(Descriptor $descriptor, array &$problems): void
+    private function wildcards(Descriptor $descriptor, ContentType $type, array &$problems): void
     {
-        $first = null;
+        $names = $type->pathStructure->wildcards();
 
-        foreach ($descriptor->contentTypes as $type) {
-            if (! $type->served || $type->urlPrefix !== '') {
+        if ($names === []) {
+            return;
+        }
+
+        $at = "content_types.$type->key.path_structure";
+
+        if (! $type->served || $type->role !== Role::Primary || $type->entityType !== 'node') {
+            $problems[] = "$at: wildcard segments are only for served Primary node types; [$type->key] is not one. Remove [".implode(', ', $names).'].';
+        }
+
+        if ($type->internalIdSources !== []) {
+            $problems[] = "$at: a type with wildcard segments cannot declare fields.nid or fields.tid, since its items must have an alias.";
+        }
+
+        foreach ($names as $position => $name) {
+            if (in_array($name, array_slice($names, 0, $position), true)) {
+                $problems[] = "$at: wildcard [$name] is repeated.";
+
                 continue;
             }
 
-            if ($first !== null) {
-                $problems[] = "content_types.$type->key.url_prefix: only one content type may have an empty url_prefix; [$first] already does, so [$type->key] would never be reached. Give it a url_prefix.";
+            if (in_array($name, ['alias', 'contentType'], true)) {
+                $problems[] = "$at: [$name] is a route parameter name and cannot be a wildcard.";
+
+                continue;
             }
 
-            $first ??= $type->key;
+            if ($name === $type->key) {
+                $problems[] = "$at: wildcard [$name] is the type itself.";
+
+                continue;
+            }
+
+            if (isset($type->fields[$name]) || isset($type->relations[$name]) || in_array($name, self::BUILT_IN_NAMES, true)) {
+                $problems[] = "$at: wildcard [$name] collides with a field, relation or built-in name of [$type->key]; the bound entity is read under that name.";
+            }
+
+            $target = $descriptor->contentTypes[$name] ?? null;
+
+            if ($target === null) {
+                $problems[] = "$at: wildcard [$name] is not a declared content type.";
+            } elseif (! in_array($target->entityType, ['node', 'taxonomy_term'], true)) {
+                $problems[] = "$at: wildcard [$name] names a [$target->entityType] type, which has no path alias; only node and taxonomy_term types can be bound.";
+            } elseif ($target->pathStructure->wildcards() !== []) {
+                $problems[] = "$at: wildcard [$name] names a type that has wildcard segments itself, so its Drupal path cannot be built from a bare value.";
+            }
+        }
+    }
+
+    /**
+     * Two served types with the same shape match the same URLs, so the later one is never reached. Shapes that
+     * differ in specificity (`topic/{alias}` and `{category}/{alias}`) are fine: the more specific is registered first.
+     *
+     * @param  list<string>  $problems
+     */
+    private function shapes(Descriptor $descriptor, array &$problems): void
+    {
+        $seen = [];
+
+        foreach ($descriptor->contentTypes as $type) {
+            if (! $type->served) {
+                continue;
+            }
+
+            $shape = $type->pathStructure->shape();
+
+            if (isset($seen[$shape])) {
+                $problems[] = "content_types.$type->key.path_structure: [{$type->pathStructure->routeUri()}] matches the same URLs as [{$seen[$shape]}], so [$type->key] would never be reached. Give one of them a different literal segment.";
+
+                continue;
+            }
+
+            $seen[$shape] = $type->key;
         }
     }
 

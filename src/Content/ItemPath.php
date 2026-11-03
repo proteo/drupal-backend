@@ -25,16 +25,39 @@ final class ItemPath
         $alias = self::alias($type, $resource);
 
         if ($alias !== null) {
+            self::assertFits($type, $alias, $resource);
+
             return $alias;
         }
 
-        if ($type->internalIdSource() === null) {
+        if ($type->internalIdSource() === null || $type->pathStructure->wildcards() !== []) {
             throw self::unaliased($type, $resource);
         }
 
         $id = self::internalId($type, $resource) ?? throw self::missing($resource, (string) $type->internalIdKey());
 
         return SystemPath::of($type, $id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $resource
+     *
+     * @throws DrupalBadResponse When the path cannot be split into the type's wildcard values and alias.
+     */
+    private static function assertFits(ContentType $type, string $path, array $resource): void
+    {
+        if ($type->pathStructure->wildcards() === [] || $type->splitPath($path) !== null) {
+            return;
+        }
+
+        throw new DrupalBadResponse([
+            'reason' => 'path does not fit the path structure',
+            'content_type' => $type->key,
+            'resource' => $resource['type'] ?? null,
+            'path' => $path,
+            'path_structure' => $type->pathStructure->routeUri(),
+            'alias_prefix' => $type->aliasPrefix,
+        ]);
     }
 
     /**

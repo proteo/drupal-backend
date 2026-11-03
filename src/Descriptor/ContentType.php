@@ -28,7 +28,7 @@ final readonly class ContentType
      * @param  array<string, string>  $dottedIncludes  Dotted include entries (`documents.file`) to their expanded path.
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
      * @param  ?string  $suggestSubtitle  Content relation whose first entry's name is shown beside a search suggestion.
-     * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `url_prefix` or `listing.path`.
+     * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `path_structure` or `listing.path`.
      * @param  ?string  $pathSource  Dot path into `attributes` holding the path alias, from the reserved `fields.path` entry.
      * @param  array<string, string>  $internalIdSources  The reserved `fields.nid` / `fields.tid` entries as declared, to their dot path.
      */
@@ -39,7 +39,7 @@ final readonly class ContentType
         public string $entityType,
         public string $bundle,
         public string $collectionPath,
-        public string $urlPrefix,
+        public PathStructure $pathStructure,
         public string $aliasPrefix,
         public ?string $listingPath = null,
         public array $fields = [],
@@ -203,17 +203,48 @@ final readonly class ContentType
     }
 
     /**
-     * The public URL of an item: the URL prefix plus its alias without the alias prefix, or plus its system path.
+     * Splits a stored Drupal path into the wildcard values and the alias: strips the alias prefix, takes the
+     * first N segments as wildcard values and the rest as the alias.
+     *
+     * @return array{wildcards: array<string, string>, alias: string}|null Null when the path does not fit the path structure.
      */
-    public function url(string $path): string
+    public function splitPath(string $path): ?array
     {
         $alias = ltrim($path, '/');
+        $names = $this->pathStructure->wildcards();
 
         // A system path never carries the alias prefix.
-        if ($this->aliasPrefix !== '' && ! SystemPath::matches($alias) && str_starts_with($alias, $this->aliasPrefix.'/')) {
+        if ($this->aliasPrefix !== '' && ! SystemPath::matches($alias)) {
+            if (! str_starts_with($alias, $this->aliasPrefix.'/')) {
+                return $names === [] ? ['wildcards' => [], 'alias' => $alias] : null;
+            }
             $alias = substr($alias, strlen($this->aliasPrefix) + 1);
         }
 
-        return url(trim($this->urlPrefix.'/'.$alias, '/'));
+        if ($names === []) {
+            return ['wildcards' => [], 'alias' => $alias];
+        }
+
+        // Wildcard types have no system-path variant.
+        $segments = explode('/', $alias);
+        if (SystemPath::matches($alias) || count($segments) <= count($names) || in_array('', $segments, true)) {
+            return null;
+        }
+
+        $values = array_combine($names, array_slice($segments, 0, count($names)));
+
+        return ['wildcards' => $values, 'alias' => implode('/', array_slice($segments, count($names)))];
+    }
+
+    /**
+     * The public URL of an item: the path structure filled with its wildcard values and its alias, or for a
+     * type without wildcards its system path.
+     */
+    public function url(string $path): string
+    {
+        $parts = $this->splitPath($path)
+            ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$this->pathStructure->routeUri()}] of content type [{$this->key}].");
+
+        return url($this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]));
     }
 }

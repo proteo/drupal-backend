@@ -18,7 +18,7 @@ return [
             'role' => 'primary',
             'entity_type' => 'node',
             'bundle' => 'article',
-            'url_prefix' => 'articles',
+            'path_structure' => 'articles/{alias}',
             'alias_prefix' => 'articles',
             'listing' => [
                 'path' => '/articles',
@@ -56,7 +56,7 @@ return [
             'search' => [
                 'enabled' => false,
             ],
-            'url_prefix' => 'writers',
+            'path_structure' => 'writers/{alias}',
             'alias_prefix' => 'writers',
             'listing' => [
                 'path' => '/writers',

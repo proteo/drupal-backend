@@ -3,7 +3,6 @@
 namespace Proteo\DrupalBackend\Testing;
 
 use Illuminate\Http\Client\Factory;
-use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -69,12 +68,56 @@ trait DescriptorSmokeTests
             $entity = $this->fakeEntity($type->key);
             // The URL comes from the declared path source, as the site itself would link to it.
             $url = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url();
-            $this->fakeSingleItem($type, $entity);
+            $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity));
 
-            $this->get($url)
+            $response = $this->get($url)
                 ->assertOk()
                 ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->type === $type->key);
+
+            foreach ($type->pathStructure->wildcards() as $name) {
+                $response->assertViewHas($name, fn (mixed $bound): bool => $bound instanceof Entity && $bound->type === $name);
+            }
         }
+    }
+
+    public function test_a_bound_resource_that_cannot_be_resolved_is_a_404(): void
+    {
+        $types = array_filter(
+            $this->drupalDescriptor()->contentTypes,
+            fn (ContentType $type): bool => $type->served && Route::has($type->key) && $type->pathStructure->wildcards() !== [],
+        );
+        $this->skipWhen($types === [], 'No content type has wildcard segments.');
+
+        foreach ($types as $type) {
+            $entity = $this->fakeEntity($type->key);
+            $url = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url();
+            $bound = $this->fakeBoundEntities($type, $entity);
+
+            foreach (array_keys($bound) as $missing) {
+                $this->fakeRouter($entity, ...array_diff_key($bound, [$missing => true]));
+
+                $this->get($url)->assertNotFound();
+            }
+        }
+    }
+
+    /**
+     * One entity per wildcard of the type, at the path the main entity's path names.
+     *
+     * @param  array{0: array<string, mixed>, 1: list<array<string, mixed>>}  $entity
+     * @return array<string, array{0: array<string, mixed>, 1: list<array<string, mixed>>}> By wildcard name.
+     */
+    private function fakeBoundEntities(ContentType $type, array $entity): array
+    {
+        $parts = $type->splitPath((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'));
+        $bound = [];
+
+        foreach ($type->pathStructure->wildcards() as $name) {
+            $target = $this->drupalDescriptor()->contentType($name);
+            $bound[$name] = $this->fakeEntity($name, ['path' => '/'.implode('/', array_filter([$target->aliasPrefix, $parts['wildcards'][$name]]))]);
+        }
+
+        return $bound;
     }
 
     public function test_listing_pages_render(): void
@@ -144,19 +187,6 @@ trait DescriptorSmokeTests
 
             $this->assertSame([], array_diff(array_keys($extras), array_map(fn (Entity $entity): string => $entity->id, $entities)), "The decorator of [$type->key] must key its extras by entity id.");
         }
-    }
-
-    /**
-     * Answers the alias lookup and the item request for one entity.
-     *
-     * @param  array{0: array<string, mixed>, 1: list<array<string, mixed>>}  $entity
-     */
-    private function fakeSingleItem(ContentType $type, array $entity): void
-    {
-        $this->resetHttpFakes();
-        Http::fake(fn (Request $request) => str_contains($request->url(), 'translate-path')
-            ? Http::response($this->fakeAlias($type->key, $entity[0]['id']))
-            : Http::response($this->fakeItem($entity)));
     }
 
     /**

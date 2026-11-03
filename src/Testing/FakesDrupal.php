@@ -2,6 +2,9 @@
 
 namespace Proteo\DrupalBackend\Testing;
 
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityDecorator;
@@ -30,7 +33,8 @@ trait FakesDrupal
     }
 
     /**
-     * @param  array<string, mixed>  $values  Field values by frontend name, plus `id` and `path` (written under the declared
+     * @param  array<string, mixed>  $values  Field values by frontend name, plus the type's wildcard names (their value in the
+     *                                        path, default `<name>-<n>`), `id` and `path` (written under the declared
      *                                        `fields.path` source; null fakes an unaliased item), and `nid` / `tid`
      *                                        when the type declares it (defaults to the fake's sequence number).
      * @param  array<string, mixed>  $related  Relation name to its resources. A content relation takes a list of
@@ -44,6 +48,46 @@ trait FakesDrupal
     protected function fakeEntity(string $contentType, array $values = [], array $related = [], array $attributes = []): array
     {
         return $this->buildFakeEntity($this->drupalDescriptor()->contentType($contentType), $values, $related, $attributes, true);
+    }
+
+    /**
+     * Fakes a whole backend from entities of any type: Decoupled Router answers by matching the requested alias to an
+     * entity's path attribute, item requests by id, and anything else is a 404. A bound resource is just another
+     * entity (`fakeEntity('topic', ['path' => '/topics/current-conjuncture'])`); leave it out to make it a 404, or
+     * append its resource to the main entity's included list to have it reused from the include.
+     *
+     * @param  array{0: array<string, mixed>, 1: list<array<string, mixed>>}  ...$entities  fakeEntity() pairs.
+     */
+    protected function fakeRouter(array ...$entities): void
+    {
+        Http::swap(new Factory);
+        Http::fake(function (Request $request) use ($entities) {
+            $url = urldecode($request->url());
+
+            if (str_contains($url, 'translate-path')) {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+                foreach ($entities as [$resource]) {
+                    $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $resource['type']);
+
+                    if ($type !== null && $type->hasAlias() && data_get($resource['attributes'], $type->pathSource ?? 'path') === ($query['path'] ?? null)) {
+                        return Http::response($this->fakeAlias($type->key, $resource['id']));
+                    }
+                }
+
+                return Http::response(['message' => 'Unable to resolve path.'], 404);
+            }
+
+            foreach ($entities as $entity) {
+                $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $entity[0]['type']);
+
+                if ($type !== null && str_ends_with((string) parse_url($url, PHP_URL_PATH), '/'.$type->collectionPath.'/'.$entity[0]['id'])) {
+                    return Http::response($this->fakeItem($entity));
+                }
+            }
+
+            return Http::response(['errors' => [['status' => '404']]], 404);
+        });
     }
 
     /**
@@ -154,7 +198,7 @@ trait FakesDrupal
 
         $internalId = $type->internalIdSource() === null ? null : $type->internalIdKey();
 
-        foreach (array_diff(array_keys($values), ['id', 'path', $internalId], array_keys($type->fields)) as $unknown) {
+        foreach (array_diff(array_keys($values), ['id', 'path', $internalId, ...$type->pathStructure->wildcards()], array_keys($type->fields)) as $unknown) {
             throw new InvalidArgumentException("Content type [{$type->key}] has no field [$unknown].");
         }
         foreach (array_diff(array_keys($related), array_keys($type->relations)) as $unknown) {
@@ -164,7 +208,9 @@ trait FakesDrupal
         $slug = $type->key.'-'.$n;
         if ($type->hasAlias()) {
             // An explicit null fakes an unaliased item; raw attributes still win.
-            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : '/'.trim($type->aliasPrefix.'/'.$slug, '/'), false);
+            // Wildcard values sit between the alias prefix and the alias, so a generated path always fits the structure.
+            $wildcards = array_map(fn (string $name): string => (string) ($values[$name] ?? $name.'-'.$n), $type->pathStructure->wildcards());
+            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : '/'.implode('/', array_filter([$type->aliasPrefix, ...$wildcards, $slug], fn (string $segment): bool => $segment !== '')), false);
         }
 
         if ($internalId !== null) {

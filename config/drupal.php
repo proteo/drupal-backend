@@ -124,13 +124,16 @@ return [
             // JSON:API resource path under `jsonapi_path`, used for every Drupal request. Defaults to
             // {entity_type}/{bundle}; change it only if Drupal moves the resource (e.g. "JSON:API Extras").
             'collection_path' => 'node/book',
-            // This site's side: items are served at /{url_prefix}/{alias}. Defaults to the content type key.
-            // IMPORTANT NOTE: an explicitely empty `url_prefix` registers a catch-all /{alias} route, which means
-            // `/book/dune` resolves the Drupal alias `/dune`. Catch-all routes are registered after pages (content
-            // types with role `page`), to prevent the route from shadowing every route registered after it, wherever
-            // the type sits in this list. Only one content type may have an empty url_prefix, having more makes path
-            // resolution unpredictable.
-            'url_prefix' => 'book',
+            // This site's side: how items are served, as `/`-separated segments ending in `{alias}`. Defaults to
+            // `{content type key}/{alias}`.
+            // - `{alias}` is required and always last: it identifies the item.
+            // - Plain segments (`book/{alias}`) are literals of the public URL; Drupal never sees them. `{alias}` alone
+            //   registers a catch-all route, matched after every other route; two types can't share the same shape.
+            // - A segment named after another content type's key (`{category}/{alias}`) is a wildcard segment: its value is
+            //   part of the Drupal path alias, and that resource is loaded with the item (the whole request is a 404 if it
+            //   can't be) and read on the entity and in the view as `$category`. Wildcards come before `{alias}`, are only
+            //   for `node` types with aliased paths, and the paths in Drupal must be configured to match.
+            'path_structure' => 'book/{alias}',
             // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
             // Defaults to the content type key;
             'alias_prefix' => '',
@@ -277,10 +280,11 @@ return [
         'auto' => true,
         'prefix' => '',
         'middleware' => ['web'],
-        // Regular expression the {alias} segment of every item URL (/{url_prefix}/{alias}) must match, for all
+        // Regular expression the {alias} segment of every item URL (see `path_structure`) must match, for all
         // content types. A URL that doesn't match is a 404 before any request to Drupal. Don't add ^ or $, and
         // don't allow "/" so an alias stays one segment. Loosen it only if your Drupal aliases use other
-        // characters, e.g. '[A-Za-z0-9._-\/]{1,128}'. Listing, page and search routes are not affected.
+        // characters, e.g. '[A-Za-z0-9._-]{1,128}'; `\/` is only for a final `{alias}` spanning several segments.
+        // Listing, page and search routes are not affected.
         'alias_pattern' => '[a-z0-9-]{1,128}',
     ],
 

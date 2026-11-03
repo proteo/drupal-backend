@@ -98,7 +98,7 @@ class EntityTest extends DescriptorTestCase
         $this->assertSame('talk', $talk->get('type'));
     }
 
-    public function test_url_joins_the_url_prefix_and_the_alias(): void
+    public function test_url_fills_the_path_structure_with_the_alias(): void
     {
         $this->assertSame(url('talk/a-talk'), $this->talk()->url());
     }
@@ -110,14 +110,14 @@ class EntityTest extends DescriptorTestCase
         $this->assertSame(url('topic/php'), $topic->url());
     }
 
-    public function test_a_page_without_a_url_prefix_is_served_at_its_alias(): void
+    public function test_a_catch_all_page_is_served_at_its_alias(): void
     {
         $page = $this->entities->make('page', 'p1', '/about', ['title' => 'About']);
 
         $this->assertSame(url('about'), $page->url());
     }
 
-    public function test_a_system_path_keeps_the_url_prefix_and_is_never_stripped_of_the_alias_prefix(): void
+    public function test_a_system_path_keeps_the_literal_segments_and_is_never_stripped_of_the_alias_prefix(): void
     {
         $config = $this->fixture('conference');
         $config['content_types']['talk']['alias_prefix'] = 'node';

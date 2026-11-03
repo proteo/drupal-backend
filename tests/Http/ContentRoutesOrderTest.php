@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Tests\TestCase;
 
 /**
- * The first content type has an empty `url_prefix`, so its `{alias}` route
+ * The first content type has the catch-all `path_structure`, so its `{alias}` route
  * would catch every path registered after it.
  */
 class ContentRoutesOrderTest extends TestCase
@@ -16,7 +16,7 @@ class ContentRoutesOrderTest extends TestCase
     protected function defineEnvironment($app): void
     {
         $app['config']->set('drupal', array_replace($app['config']->get('drupal'), require __DIR__.'/../Fixtures/conference.php'));
-        $app['config']->set('drupal.content_types.talk.url_prefix', '');
+        $app['config']->set('drupal.content_types.talk.path_structure', '{alias}');
         $app['config']->set('drupal.content_types.page.routes', ['about' => '/about']);
         // Aliases may span segments, so `{alias}` could also match `speaker/ada`.
         $app['config']->set('drupal.routes.alias_pattern', '[a-z0-9\/-]{1,128}');

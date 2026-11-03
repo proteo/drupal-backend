@@ -14,7 +14,7 @@ class ContractTest extends DescriptorTestCase
      */
     public static function fixtures(): array
     {
-        return ['conference' => ['conference'], 'article' => ['article']];
+        return ['conference' => ['conference'], 'article' => ['article'], 'blog' => ['blog']];
     }
 
     private function markdown(array $config): string
@@ -36,6 +36,16 @@ class ContractTest extends DescriptorTestCase
         }
 
         $this->assertSame(file_get_contents($path), $actual);
+    }
+
+    public function test_wildcard_types_and_the_types_they_bind_get_a_contract_line(): void
+    {
+        $markdown = $this->markdown($this->fixture('blog'));
+
+        $this->assertStringContainsString('Path structure `{topic}/{alias}`: item aliases must be `/<alias_prefix>/<topic>/<alias>` (here `/<topic>/<alias>`)', $markdown);
+        $this->assertStringContainsString('(here `/guides/<topic>/<series>/<alias>`)', $markdown);
+        $this->assertStringContainsString('Bound by `post` through `{topic}`', $markdown);
+        $this->assertStringContainsString('Bound by `guide` through `{series}`', $markdown);
     }
 
     public function test_the_payload_is_described_as_the_changes_envelope(): void

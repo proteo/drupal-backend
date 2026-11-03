@@ -11,6 +11,7 @@ use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Content\Image;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Testing\FakesDrupal;
 use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
 
@@ -211,5 +212,30 @@ class FakesDrupalTest extends DescriptorTestCase
         $this->assertSame('taxonomy_term/track/uuid-1', $path->endpoint);
         $this->assertSame('taxonomy_term--tracks', $path->resourceName);
         $this->assertSame('tracks', $path->bundle);
+    }
+
+    public function test_a_fake_entity_path_carries_its_wildcard_values(): void
+    {
+        $this->use('blog');
+
+        $explicit = $this->fakeEntity('guide', ['topic' => 'php', 'series' => 'dune-saga']);
+        $default = $this->fakeEntity('guide');
+
+        $this->assertMatchesRegularExpression('{^/guides/php/dune-saga/guide-\d+$}', $explicit[0]['attributes']['path']);
+        $this->assertMatchesRegularExpression('{^/guides/topic-\d+/series-\d+/guide-\d+$}', $default[0]['attributes']['path']);
+    }
+
+    public function test_the_fake_router_answers_by_alias_and_id_and_404s_the_rest(): void
+    {
+        $this->use('blog');
+        $topic = $this->fakeEntity('topic', ['path' => '/topics/php']);
+        $this->fakeRouter($topic);
+        $client = new DrupalClient('https://blog.test', '/jsonapi', 5, 2, 0, 0);
+
+        $resolved = $client->resolvePath('/topics/php');
+        $this->assertSame($topic[0]['id'], $client->item($resolved->resource(), $resolved->uuid())->data()['id']);
+
+        $this->expectException(DrupalNotFound::class);
+        $client->resolvePath('/topics/other');
     }
 }

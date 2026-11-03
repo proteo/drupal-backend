@@ -48,12 +48,12 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertSame([], $this->problems($this->fixture('article')));
     }
 
-    public function test_only_one_served_type_may_have_an_empty_url_prefix(): void
+    public function test_two_served_types_cannot_share_the_catch_all_path_structure(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.url_prefix', '');
-        $config = $this->with($config, 'content_types.workshop.url_prefix', '');
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.path_structure', '{alias}');
+        $config = $this->with($config, 'content_types.workshop.path_structure', '{alias}');
 
-        $this->assertProblem('content_types.workshop.url_prefix: only one content type may have an empty url_prefix; [talk] already does, so [workshop] would never be reached. Give it a url_prefix.', $config);
+        $this->assertProblem('content_types.workshop.path_structure: [{alias}] matches the same URLs as [talk], so [workshop] would never be reached.', $config);
     }
 
     public function test_every_further_catch_all_type_is_reported_against_the_first(): void
@@ -61,22 +61,125 @@ class DescriptorValidationTest extends DescriptorTestCase
         $config = $this->fixture('conference');
 
         foreach (['talk', 'workshop', 'speaker'] as $key) {
-            $config = $this->with($config, "content_types.$key.url_prefix", '');
+            $config = $this->with($config, "content_types.$key.path_structure", '{alias}');
         }
 
-        $this->assertProblem('[talk] already does, so [workshop] would never be reached', $config);
-        $this->assertProblem('[talk] already does, so [speaker] would never be reached', $config);
+        $this->assertProblem('[{alias}] matches the same URLs as [talk], so [workshop] would never be reached', $config);
+        $this->assertProblem('[{alias}] matches the same URLs as [talk], so [speaker] would never be reached', $config);
     }
 
     public function test_a_single_catch_all_type_beside_a_page_and_a_reference_is_fine(): void
     {
-        $config = $this->with($this->fixture('conference'), 'content_types.talk.url_prefix', '');
+        $config = $this->with($this->fixture('conference'), 'content_types.talk.path_structure', '{alias}');
         $reference = array_key_first(array_filter($config['content_types'], fn (array $type): bool => ($type['role'] ?? null) === 'reference'));
-        $config = $this->with($config, "content_types.$reference.url_prefix", '');
+        $config = $this->with($config, "content_types.$reference.path_structure", '{alias}');
 
-        // The fixture's page also has an empty url_prefix; pages and references register no item route.
-        $this->assertSame('', $config['content_types']['page']['url_prefix']);
-        $this->assertNoProblem('url_prefix', $config);
+        // The fixture's page also has the catch-all structure; pages and references register no item route.
+        $this->assertSame('{alias}', $config['content_types']['page']['path_structure']);
+        $this->assertNoProblem('path_structure', $config);
+    }
+
+    public function test_the_blog_fixture_boots(): void
+    {
+        $this->assertSame([], $this->problems($this->fixture('blog')));
+    }
+
+    public function test_two_served_types_with_the_same_literals_conflict(): void
+    {
+        $config = $this->with($this->fixture('conference'), 'content_types.workshop.path_structure', 'talk/{alias}');
+
+        $this->assertProblem('content_types.workshop.path_structure: [talk/{alias}] matches the same URLs as [talk]', $config);
+    }
+
+    public function test_wildcard_shapes_conflict_whatever_their_names(): void
+    {
+        $config = $this->with($this->fixture('blog'), 'content_types.series.path_structure', '{topic}/{alias}');
+
+        $this->assertProblem('content_types.series.path_structure: [{topic}/{alias}] matches the same URLs as [post]', $config);
+    }
+
+    public function test_shapes_that_differ_in_specificity_are_allowed(): void
+    {
+        $config = $this->with($this->fixture('blog'), 'content_types.series.path_structure', 'special/{alias}');
+
+        $this->assertNoProblem('path_structure', $config);
+    }
+
+    /**
+     * @return array<string, array{string, string, string}> Path structure, content type to set it on, expected problem.
+     */
+    public static function invalidWildcards(): array
+    {
+        return [
+            'unknown type' => ['{nope}/{alias}', 'post', 'wildcard [nope] is not a declared content type'],
+            'the type itself' => ['{post}/{alias}', 'post', 'wildcard [post] is the type itself'],
+            'repeated' => ['{topic}/{topic}/{alias}', 'post', 'wildcard [topic] is repeated'],
+            'a target with wildcards' => ['{post}/{alias}', 'series', 'names a type that has wildcard segments itself'],
+            'a target without an alias' => ['{media}/{alias}', 'post', 'wildcard [media] names a [media] type'],
+            'a term type' => ['{topic}/{alias}', 'topic', 'only for served Primary node types'],
+            'a field name' => ['{title}/{alias}', 'post', 'wildcard [title] is not a declared content type'],
+        ];
+    }
+
+    #[DataProvider('invalidWildcards')]
+    public function test_invalid_wildcards_are_reported(string $structure, string $on, string $message): void
+    {
+        $config = $this->fixture('blog');
+        $config['content_types']['media'] = ['entity_type' => 'media', 'bundle' => 'image'];
+        $config = $this->with($config, "content_types.$on.path_structure", $structure);
+
+        $this->assertProblem($message, $config);
+    }
+
+    public function test_a_wildcard_cannot_collide_with_a_field_or_relation_of_the_same_type(): void
+    {
+        $config = $this->fixture('blog');
+        $config['content_types']['post']['fields']['topic'] = ['source' => 'field_topic'];
+
+        $this->assertProblem('wildcard [topic] collides with a field, relation or built-in name of [post]', $config);
+
+        $config = $this->fixture('blog');
+        $config['content_types']['post']['relations']['topic'] = ['to' => 'topic', 'via' => 'field_topic'];
+
+        $this->assertProblem('wildcard [topic] collides with a field, relation or built-in name of [post]', $config);
+    }
+
+    public function test_a_wildcard_cannot_be_a_reserved_route_parameter_name(): void
+    {
+        $config = $this->with($this->fixture('blog'), 'content_types.post.path_structure', '{contentType}/{alias}');
+
+        $this->assertProblem('[contentType] is a route parameter name and cannot be a wildcard', $config);
+    }
+
+    public function test_wildcards_are_only_for_served_primary_node_types(): void
+    {
+        $config = $this->fixture('blog');
+        $config['content_types']['post']['role'] = 'page';
+
+        $this->assertProblem('content_types.post.path_structure: wildcard segments are only for served Primary node types', $config);
+    }
+
+    public function test_a_type_with_wildcards_cannot_declare_an_internal_id(): void
+    {
+        $config = $this->fixture('blog');
+        $config['content_types']['post']['fields']['nid'] = ['source' => 'drupal_internal__nid'];
+
+        $this->assertProblem('cannot declare fields.nid or fields.tid', $config);
+    }
+
+    public function test_a_wildcard_may_name_a_target_on_another_source(): void
+    {
+        $this->assertNoProblem('partner', $this->fixture('blog'));
+    }
+
+    public function test_a_content_type_key_cannot_be_a_route_parameter_name(): void
+    {
+        foreach (['alias', 'contentType'] as $key) {
+            $config = $this->fixture('conference');
+            $config['content_types'][$key] = ['entity_type' => 'taxonomy_term', 'bundle' => 'x', 'fields' => ['path' => ['source' => 'path']]];
+
+            $this->assertProblem("content_types.$key: [$key] is a route parameter name and cannot be a content type key.", $config);
+        }
     }
 
     public function test_the_default_source_must_exist(): void
