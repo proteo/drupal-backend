@@ -45,7 +45,7 @@ class ContentItemController extends Controller
         // Package variables come after the bound entities, so they win on a name collision.
         $bound = [];
         foreach (array_keys($wildcards) as $name) {
-            $bound[$name] = $entity->get($name);
+            $bound[$name] = $entity->bound($name);
         }
 
         // The project's own view wins over the package default.

@@ -12,7 +12,7 @@ use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
  * Fields and resolved relations are read by their frontend names, as
  * properties (`$talk->title`) or through `get()`. An unknown name throws,
  * never renders empty. Every entity also has `id`, `type`, `path` and
- * `url()`. A wildcard segment of the type's path structure is the bound entity on the item page and throws elsewhere. A decorator's extras are read with `extra()`. A project may extend this class per content type
+ * `url()`. A wildcard segment of the type's path structure resolves to a bound entity, read with `bound()` on the item page only; it may share its name with a field or relation, which keeps the name. A decorator's extras are read with `extra()`. A project may extend this class per content type
  * (named in the descriptor) to add presentation helpers.
  */
 readonly class Entity
@@ -49,10 +49,6 @@ readonly class Entity
             return $this->values[$name];
         }
 
-        if ($this->isWildcard($name)) {
-            throw UnboundWildcard::named($name, $this->type);
-        }
-
         // Declared but absent from the payload, e.g. an optional field left empty.
         if ($this->declares($name)) {
             return null;
@@ -64,8 +60,23 @@ readonly class Entity
     public function has(string $name): bool
     {
         return $this->declares($name)
-            || $this->isWildcard($name)
             || in_array($name, ['id', 'type', 'path'], true);
+    }
+
+    /**
+     * The entity a wildcard segment of the path structure resolved to. Only the item page binds it.
+     *
+     * @throws UnboundWildcard When the name is not a wildcard of this type, or the entity was not loaded through its item page.
+     */
+    public function bound(string $name): self
+    {
+        $bound = $this->extras->boundFor($this->type, $this->id);
+
+        if (! $this->isWildcard($name) || $bound === null || ! isset($bound[$name])) {
+            throw UnboundWildcard::named($name, $this->type);
+        }
+
+        return $bound[$name];
     }
 
     /**
@@ -112,11 +123,6 @@ readonly class Entity
      */
     public function __isset(string $name): bool
     {
-        // A wildcard that was never bound is not set, rather than an error.
-        if ($this->isWildcard($name) && ! array_key_exists($name, $this->values)) {
-            return false;
-        }
-
         return $this->has($name) && $this->get($name) !== null;
     }
 

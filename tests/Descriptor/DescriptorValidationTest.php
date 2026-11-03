@@ -131,17 +131,12 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertProblem($message, $config);
     }
 
-    public function test_a_wildcard_cannot_collide_with_a_field_or_relation_of_the_same_type(): void
+    public function test_a_wildcard_may_share_a_name_with_a_field_or_relation_of_the_same_type(): void
     {
-        $config = $this->fixture('blog');
-        $config['content_types']['post']['fields']['topic'] = ['source' => 'field_topic'];
-
-        $this->assertProblem('wildcard [topic] collides with a field, relation or built-in name of [post]', $config);
-
         $config = $this->fixture('blog');
         $config['content_types']['post']['relations']['topic'] = ['to' => 'topic', 'via' => 'field_topic'];
 
-        $this->assertProblem('wildcard [topic] collides with a field, relation or built-in name of [post]', $config);
+        $this->assertSame([], $this->problems($config));
     }
 
     public function test_a_wildcard_cannot_be_a_reserved_route_parameter_name(): void

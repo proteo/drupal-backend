@@ -5,12 +5,12 @@ namespace Proteo\DrupalBackend\Content;
 use LogicException;
 
 /**
- * A view read a wildcard name on an entity that was not loaded through its item page, so nothing is bound to it.
+ * bound() was called with a name that is not a wildcard segment of the type, or on an entity not loaded through its item page.
  */
 class UnboundWildcard extends LogicException
 {
     public static function named(string $name, string $contentType): self
     {
-        return new self("[$name] is a wildcard segment of content type [$contentType], bound only on the item page; this entity was not loaded there. Check with has() or isset() first.");
+        return new self("[$name] is not bound on this [$contentType] entity: it must be a wildcard segment of the type's path structure, and bound() works only on an entity loaded through its item page.");
     }
 }

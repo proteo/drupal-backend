@@ -20,6 +20,27 @@ final class Extras
      */
     private array $values = [];
 
+    /**
+     * @var array<string, array<string, array<string, Entity>>> Bound entities by type, id and wildcard name.
+     */
+    private array $bound = [];
+
+    /**
+     * @param  array<string, Entity>  $bound  By wildcard name.
+     */
+    public function bind(string $type, string $id, array $bound): void
+    {
+        $this->bound[$type][$id] = $bound;
+    }
+
+    /**
+     * @return array<string, Entity>|null Null when the entity was never bound, i.e. not loaded through its item page.
+     */
+    public function boundFor(string $type, string $id): ?array
+    {
+        return $this->bound[$type][$id] ?? null;
+    }
+
     public function track(Entity $entity): void
     {
         $this->pending[$entity->type][$entity->id] ??= $entity;

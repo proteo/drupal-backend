@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Proteo\DrupalBackend\Content\ContentFetcher;
 use Proteo\DrupalBackend\Content\Entity;
+use Proteo\DrupalBackend\Content\Extras;
 use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
@@ -29,7 +30,9 @@ class ContentItemWildcardTest extends TestCase
     {
         $descriptor = $this->app->make(Descriptor::class);
         $topic = new Entity($descriptor->contentType('topic'), '2', '/topics/php', ['name' => 'PHP']);
-        $entity = new Entity($descriptor->contentType('post'), '1', '/php/dune', ['title' => 'Dune', 'topic' => $topic]);
+        $extras = new Extras;
+        $entity = new Entity($descriptor->contentType('post'), '1', '/php/dune', ['title' => 'Dune'], $extras);
+        $extras->bind('post', '1', ['topic' => $topic]);
         $this->mock(ContentFetcher::class)
             ->shouldReceive('item')->once()->with('post', 'dune', ['topic' => 'php'])->andReturn($entity);
 

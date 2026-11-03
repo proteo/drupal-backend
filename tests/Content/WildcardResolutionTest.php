@@ -10,6 +10,7 @@ use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Content\ContentFetcher;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityFactory;
+use Proteo\DrupalBackend\Content\Extras;
 use Proteo\DrupalBackend\Content\UnboundWildcard;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Exceptions\DrupalUnavailable;
@@ -100,7 +101,7 @@ class WildcardResolutionTest extends DescriptorTestCase
 
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'current-conjuncture']);
 
-        $this->assertSame('Current Conjuncture', $post->topic->name);
+        $this->assertSame('Current Conjuncture', $post->bound('topic')->name);
         $this->assertCount(2, $this->requested());
     }
 
@@ -110,7 +111,7 @@ class WildcardResolutionTest extends DescriptorTestCase
 
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'arts-letters']);
 
-        $this->assertSame('Arts &amp; Letters', $post->topic->name);
+        $this->assertSame('Arts &amp; Letters', $post->bound('topic')->name);
         $this->assertCount(2, $this->requested());
     }
 
@@ -123,7 +124,7 @@ class WildcardResolutionTest extends DescriptorTestCase
 
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'current-conjuncture']);
 
-        $this->assertSame('Current Conjuncture', $post->topic->name);
+        $this->assertSame('Current Conjuncture', $post->bound('topic')->name);
         $this->assertContains('/router/translate-path?path=/topics/current-conjuncture', $this->requested());
     }
 
@@ -138,7 +139,7 @@ class WildcardResolutionTest extends DescriptorTestCase
 
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'current-conjuncture']);
 
-        $this->assertSame('Fetched', $post->topic->name);
+        $this->assertSame('Fetched', $post->bound('topic')->name);
     }
 
     public function test_a_resource_of_another_bundle_is_not_found(): void
@@ -200,7 +201,7 @@ class WildcardResolutionTest extends DescriptorTestCase
 
         $report = $this->fetcher()->item('report', 'q1', ['partner' => 'acme']);
 
-        $this->assertSame('Acme', $report->partner->name);
+        $this->assertSame('Acme', $report->bound('partner')->name);
         Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://archive.test/') && str_contains($request->url(), 'path=/partners/acme'));
     }
 
@@ -209,23 +210,39 @@ class WildcardResolutionTest extends DescriptorTestCase
         $this->fakeMain([$this->topic('Current Conjuncture')]);
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'current-conjuncture']);
 
-        $this->assertFalse($post->topic->has('topic'));
+        $this->assertFalse($post->bound('topic')->has('topic'));
 
         $unbound = (new EntityFactory($this->descriptor($this->fixture('blog'))))->make('post', 'x', '/php/x', ['title' => 'X']);
 
-        $this->assertTrue($unbound->has('topic'));
+        $this->assertFalse($unbound->has('topic'));
         $this->assertFalse(isset($unbound->topic));
         $this->expectException(UnboundWildcard::class);
 
-        $unbound->topic;
+        $unbound->bound('topic');
     }
 
-    public function test_a_bound_entity_is_set_and_readable_on_the_item(): void
+    public function test_bound_refuses_a_name_that_is_not_a_wildcard(): void
     {
         $this->fakeMain([$this->topic('Current Conjuncture')]);
         $post = $this->fetcher()->item('post', 'a-post', ['topic' => 'current-conjuncture']);
 
-        $this->assertTrue(isset($post->topic));
-        $this->assertSame($post->topic, $post->get('topic'));
+        $this->expectException(UnboundWildcard::class);
+
+        $post->bound('title');
+    }
+
+    public function test_a_wildcard_may_share_its_name_with_a_relation_which_keeps_the_name(): void
+    {
+        $config = $this->fixture('blog');
+        $config['content_types']['post']['relations']['topic'] = ['to' => 'topic', 'via' => 'field_topic', 'many' => true];
+        $descriptor = $this->descriptor($config);
+        $topic = (new EntityFactory($descriptor))->make('topic', 't1', '/topics/other', ['name' => 'Other']);
+        $bound = (new EntityFactory($descriptor))->make('topic', 't2', '/topics/bound', ['name' => 'Bound']);
+        $extras = new Extras;
+        $post = (new EntityFactory($descriptor))->make('post', 'p', '/php/p', ['title' => 'P', 'topic' => [$topic]], $extras);
+        $extras->bind('post', 'p', ['topic' => $bound]);
+
+        $this->assertSame([$topic], $post->topic);
+        $this->assertSame($bound, $post->bound('topic'));
     }
 }

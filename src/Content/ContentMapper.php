@@ -124,9 +124,14 @@ class ContentMapper
             $id,
             // Only a type with an alias has a path; a paragraph or media entity has none.
             $type->hasAlias() ? ItemPath::resolve($type, $resource) : null,
-            $values + $bound,
+            $values,
             $extras = $this->extrasOf($document),
         );
+
+        if ($bound !== []) {
+            // Kept apart from the values so a wildcard may share its name with a field or relation.
+            $extras->bind($type->key, $id, $bound);
+        }
 
         if ($type->decorator !== null) {
             $extras->track($entity);

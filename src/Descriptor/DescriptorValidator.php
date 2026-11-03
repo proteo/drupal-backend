@@ -486,10 +486,6 @@ class DescriptorValidator
                 continue;
             }
 
-            if (isset($type->fields[$name]) || isset($type->relations[$name]) || in_array($name, self::BUILT_IN_NAMES, true)) {
-                $problems[] = "$at: wildcard [$name] collides with a field, relation or built-in name of [$type->key]; the bound entity is read under that name.";
-            }
-
             $target = $descriptor->contentTypes[$name] ?? null;
 
             if ($target === null) {
