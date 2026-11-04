@@ -40,6 +40,7 @@ use Proteo\DrupalBackend\Search\SearchBackend;
 use Proteo\DrupalBackend\Search\TermSanitiser;
 use Proteo\DrupalBackend\Upload\DestinationManager;
 use Proteo\DrupalBackend\Validation\BackendValidator;
+use Proteo\DrupalBackend\Validation\ExtensionChecks;
 use Psr\Log\LoggerInterface;
 
 class DrupalBackendServiceProvider extends ServiceProvider
@@ -73,11 +74,20 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         $this->app->bind(RelatedStrategy::class, NativeRelatedStrategy::class);
 
+        $this->app->bind(ExtensionChecks::class, fn ($app) => new ExtensionChecks(
+            $app->make(Descriptor::class),
+            $app->make(SearchBackend::class),
+            $app->make(RelatedStrategy::class),
+            $app->make(EntityClassResolver::class),
+            $app->tagged('drupal-backend.checks'),
+            $app->tagged('drupal-backend.contract'),
+        ));
         $this->app->bind(BackendValidator::class, fn ($app) => new BackendValidator(
             $app->make(Descriptor::class),
             $app->make(DrupalManager::class),
+            $app->make(ContentMapper::class),
+            $app->make(ExtensionChecks::class),
             $app->tagged('drupal-backend.checks'),
-            $app,
             (array) $app['config']->get('drupal'),
         ));
         $this->app->bind(ContractGenerator::class, fn ($app) => new ContractGenerator($app->make(Descriptor::class), $app->tagged('drupal-backend.contract')));

@@ -5,6 +5,7 @@ namespace Proteo\DrupalBackend\Search;
 use DateTimeImmutable;
 use DateTimeZone;
 use Proteo\DrupalBackend\Client\CollectionRequest;
+use Proteo\DrupalBackend\Descriptor\BooleanField;
 use Proteo\DrupalBackend\Descriptor\BooleanMatch;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Filter;
@@ -54,6 +55,64 @@ final readonly class NativeQueries
         }
 
         return new CollectionRequest($type->collectionPath, $query, $limit ?? $this->config->nativeLimit, $offset);
+    }
+
+    /**
+     * The queries a search of the type sends, reduced to one path each: what the native collection must
+     * accept. Meant for a live check, which asks the backend with a limit of one.
+     *
+     * @return list<NativeProbe>
+     */
+    public function probes(ContentType $type): array
+    {
+        $probes = [];
+
+        foreach (array_keys($type->termFields + $type->relatedTermFields) as $path) {
+            $probes[] = new NativeProbe("Native `CONTAINS` on `$path`", $this->contains('probe', $path, 'a'), "Expose `$path` for filtering");
+        }
+
+        foreach ($type->filters as $filter) {
+            foreach ($this->filterProbes($filter) as $path => $query) {
+                $probes[] = new NativeProbe("Native filter `$path`", $query, "Make `$path` filterable on the native collection");
+            }
+        }
+
+        foreach (array_unique(array_values($type->sorts)) as $sort) {
+            $probes[] = new NativeProbe("Native sort `$sort`", ['sort' => $sort], 'Make the sort field available on the native collection');
+        }
+
+        foreach ($type->filterableConditions() as $condition) {
+            $probes[] = new NativeProbe("Native condition on `$condition->attribute`", $condition->query($condition->attribute), "Make `$condition->attribute` filterable with `$condition->operator`");
+        }
+
+        return $probes;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>> Native path to its probe query.
+     */
+    private function filterProbes(Filter $filter): array
+    {
+        $queries = [];
+
+        if ($filter->type === FilterType::Boolean) {
+            foreach ($filter->fields as $field) {
+                if ($field->native !== null) {
+                    $queries[$field->native] = $this->booleanField('probe', $field, null);
+                }
+            }
+
+            return $queries;
+        }
+
+        if ($filter->nativePath !== null) {
+            $queries[$filter->nativePath] = [
+                'filter[probe][condition][path]' => $filter->nativePath,
+                'filter[probe][condition][operator]' => 'IS NOT NULL',
+            ];
+        }
+
+        return $queries;
     }
 
     /**
@@ -133,27 +192,35 @@ final readonly class NativeQueries
         $grouped = count($paths) > 1 && $filter->match === BooleanMatch::Any;
         $query = $grouped ? ["filter[$filter->key][group][conjunction]" => 'OR'] : [];
 
-        foreach ($paths as $parameter => $path) {
-            $field = $filter->fields[$parameter];
+        foreach (array_keys($paths) as $parameter) {
+            $query += $this->booleanField($parameter, $filter->fields[$parameter], $grouped ? $filter->key : null);
+        }
 
-            // A plain equality can stay flat outside a group; everything else needs a named condition.
-            if (! $grouped && ! $field->present) {
-                $query["filter[$path]"] = 1;
+        return $query;
+    }
 
-                continue;
-            }
+    /**
+     * What one checked box adds to the query: a plain equality stays flat outside a group, everything
+     * else is a named condition, which joins the group when there is one.
+     *
+     * @return array<string, mixed>
+     */
+    private function booleanField(string $parameter, BooleanField $field, ?string $group): array
+    {
+        if ($group === null && ! $field->present) {
+            return ["filter[$field->native]" => 1];
+        }
 
-            $query["filter[$parameter][condition][path]"] = $path;
+        $query = ["filter[$parameter][condition][path]" => $field->native];
 
-            if ($field->present) {
-                $query["filter[$parameter][condition][operator]"] = 'IS NOT NULL';
-            } else {
-                $query["filter[$parameter][condition][value]"] = 1;
-            }
+        if ($field->present) {
+            $query["filter[$parameter][condition][operator]"] = 'IS NOT NULL';
+        } else {
+            $query["filter[$parameter][condition][value]"] = 1;
+        }
 
-            if ($grouped) {
-                $query["filter[$parameter][condition][memberOf]"] = $filter->key;
-            }
+        if ($group !== null) {
+            $query["filter[$parameter][condition][memberOf]"] = $group;
         }
 
         return $query;

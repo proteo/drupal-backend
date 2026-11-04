@@ -2,27 +2,21 @@
 
 namespace Proteo\DrupalBackend\Validation;
 
-use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
-use Proteo\DrupalBackend\Content\EntityClassResolver;
-use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
 use Proteo\DrupalBackend\Content\WildcardResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorSchema;
-use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
-use Proteo\DrupalBackend\Descriptor\Filter;
-use Proteo\DrupalBackend\Descriptor\FilterType;
 use Proteo\DrupalBackend\Descriptor\Source;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Exceptions\DrupalException;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
-use Proteo\DrupalBackend\Search\SearchBackend;
+use Proteo\DrupalBackend\Search\NativeQueries;
 use Throwable;
 
 /**
@@ -39,8 +33,9 @@ class BackendValidator
     public function __construct(
         private readonly Descriptor $descriptor,
         private readonly DrupalManager $drupal,
+        private readonly ContentMapper $content,
+        private readonly ExtensionChecks $extensions,
         private readonly iterable $checks = [],
-        private readonly ?Container $container = null,
         private readonly array $config = [],
     ) {}
 
@@ -94,8 +89,8 @@ class BackendValidator
             }
         }
 
-        if ($only === null && $this->container !== null) {
-            array_push($results, ...$this->extensions());
+        if ($only === null) {
+            array_push($results, ...$this->extensions->run());
         }
 
         return $results;
@@ -122,39 +117,6 @@ class BackendValidator
     }
 
     /**
-     * What is bound at the three seams, so a CI log shows which extension is active.
-     *
-     * @return list<CheckResult>
-     */
-    private function extensions(): array
-    {
-        $capabilities = $this->container->make(SearchBackend::class)->capabilities();
-        $flag = fn (bool $value): string => $value ? 'yes' : 'no';
-
-        // The boot check cannot ask the backend, so the rules that depend on it run here.
-        $problems = array_map(
-            fn (string $problem): CheckResult => new CheckResult(CheckStatus::Fail, 'extensions', 'Descriptor', 'fits the bound search backend', $problem, 'Declare the native path, or install a search backend that answers it.'),
-            (new DescriptorValidator($this->container->make(EntityClassResolver::class)))->problems($this->descriptor, $capabilities),
-        );
-
-        $classes = $this->container->make(EntityClassResolver::class);
-        $entities = array_map(
-            fn (ContentType $type): CheckResult => new CheckResult(CheckStatus::Pass, $type->key, 'Entity class', 'found by name from entity type and bundle', $classes->for($type)),
-            array_values($this->descriptor->contentTypes),
-        );
-
-        return [
-            ...$problems,
-            ...$entities,
-            new CheckResult(CheckStatus::Pass, 'extensions', 'Search backend', 'a bound SearchBackend', $this->container->make(SearchBackend::class)::class),
-            new CheckResult(CheckStatus::Pass, 'extensions', 'Related strategy', 'a bound RelatedStrategy', $this->container->make(RelatedStrategy::class)::class),
-            new CheckResult(CheckStatus::Pass, 'extensions', 'Capabilities', 'what the backend declares', sprintf('exact counts %s, index-only booleans %s, fulltext %s', $flag($capabilities->exactCounts), $flag($capabilities->indexOnlyBooleans), $flag($capabilities->fulltext))),
-            new CheckResult(CheckStatus::Pass, 'extensions', 'Tagged checks', 'drupal-backend.checks', (string) iterator_count($this->checks instanceof \Traversable ? $this->checks : new \ArrayIterator($this->checks))),
-            new CheckResult(CheckStatus::Pass, 'extensions', 'Contract contributors', 'drupal-backend.contract', (string) iterator_count($this->container->tagged('drupal-backend.contract'))),
-        ];
-    }
-
-    /**
      * The native collection must accept what a search sends it: partial-word matches, each
      * filter path, each sort and each filterable condition. A limit-1 request that the
      * backend rejects with a 400 means the field is not exposed or filterable.
@@ -164,64 +126,16 @@ class BackendValidator
      */
     private function nativeSearch(DrupalClient $client, array $types): array
     {
+        $queries = new NativeQueries($this->descriptor->search);
         $results = [];
 
         foreach (array_filter($types, fn (ContentType $type): bool => $type->searchable) as $type) {
-            $contract = "contract section \"Content type `$type->key`\"";
-
-            foreach (array_keys($type->termFields + $type->relatedTermFields) as $path) {
-                $results[] = $this->nativeProbe($client, $type, "Native `CONTAINS` on `$path`", [
-                    'filter[probe][condition][path]' => $path,
-                    'filter[probe][condition][operator]' => 'CONTAINS',
-                    'filter[probe][condition][value]' => 'a',
-                ], "Expose `$path` for filtering; $contract.");
-            }
-
-            foreach ($type->filters as $filter) {
-                foreach ($this->nativeFilterQueries($filter) as $label => $query) {
-                    $results[] = $this->nativeProbe($client, $type, "Native filter `$label`", $query, "Make `$label` filterable on the native collection; $contract.");
-                }
-            }
-
-            foreach (array_unique(array_values($type->sorts)) as $sort) {
-                $results[] = $this->nativeProbe($client, $type, "Native sort `$sort`", ['sort' => $sort], "Make the sort field available on the native collection; $contract.");
-            }
-
-            foreach ($type->filterableConditions() as $condition) {
-                $results[] = $this->nativeProbe($client, $type, "Native condition on `$condition->attribute`", $condition->query($condition->attribute), "Make `$condition->attribute` filterable with `$condition->operator`; $contract.");
+            foreach ($queries->probes($type) as $probe) {
+                $results[] = $this->nativeProbe($client, $type, $probe->check, $probe->query, "$probe->hint; contract section \"Content type `$type->key`\".");
             }
         }
 
         return $results;
-    }
-
-    /**
-     * @return array<string, array<string, mixed>> Native path to its probe query.
-     */
-    private function nativeFilterQueries(Filter $filter): array
-    {
-        $queries = [];
-
-        if ($filter->type === FilterType::Boolean) {
-            foreach ($filter->fields as $field) {
-                if ($field->native !== null) {
-                    $queries[$field->native] = $field->present
-                        ? ['filter[probe][condition][path]' => $field->native, 'filter[probe][condition][operator]' => 'IS NOT NULL']
-                        : ["filter[$field->native]" => 1];
-                }
-            }
-
-            return $queries;
-        }
-
-        if ($filter->nativePath !== null) {
-            $queries[$filter->nativePath] = [
-                'filter[probe][condition][path]' => $filter->nativePath,
-                'filter[probe][condition][operator]' => 'IS NOT NULL',
-            ];
-        }
-
-        return $queries;
     }
 
     /**
@@ -408,7 +322,7 @@ class BackendValidator
     {
         $names = $type->pathStructure->wildcards();
 
-        if ($names === [] || ! $type->hasAlias() || $this->container === null) {
+        if ($names === [] || ! $type->hasAlias()) {
             return [];
         }
 
@@ -430,7 +344,7 @@ class BackendValidator
         $results = [new CheckResult(CheckStatus::Pass, $type->key, 'Path structure', $expected, "ok (`$path`)")];
         $resolver = new WildcardResolver(
             $this->descriptor,
-            $this->container->make(ContentMapper::class),
+            $this->content,
             fn (ContentType $target): DrupalClient => $this->drupal->client($this->descriptor->source($target->source)),
         );
 
