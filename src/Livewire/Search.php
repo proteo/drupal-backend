@@ -10,14 +10,12 @@ use Proteo\DrupalBackend\Descriptor\FilterType;
 use Proteo\DrupalBackend\Exceptions\DrupalException;
 use Proteo\DrupalBackend\Livewire\Concerns\PaginatesListing;
 use Proteo\DrupalBackend\Livewire\Forms\SearchForm;
-use Proteo\DrupalBackend\Search\SanitisedTerm;
 use Proteo\DrupalBackend\Search\SearchFetcher;
-use Proteo\DrupalBackend\Search\SearchFilters;
 use Proteo\DrupalBackend\Search\SearchFilterSet;
+use Proteo\DrupalBackend\Search\SearchRequest;
+use Proteo\DrupalBackend\Search\SearchRequests;
 use Proteo\DrupalBackend\Search\SearchResults;
-use Proteo\DrupalBackend\Search\SearchSorts;
 use Proteo\DrupalBackend\Search\SearchTabs;
-use Proteo\DrupalBackend\Search\TermSanitiser;
 use Psr\SimpleCache\InvalidArgumentException;
 
 /**
@@ -60,20 +58,20 @@ class Search extends Component
         return $query;
     }
 
-    public function mount(): void
+    public function mount(SearchRequests $requests): void
     {
         // Every parameter must exist as a property path for its URL alias to be written.
-        $this->filters = array_replace(app(SearchFilterSet::class)->defaults(), $this->filters);
+        $this->filters = array_replace($requests->filterDefaults(), $this->filters);
 
         // The first tab is the default one, so it stays out of the URL.
-        $this->tab = app(SearchTabs::class)->resolve($this->tab);
+        $this->tab = $this->request($requests)->tab;
     }
 
-    public function search(): void
+    public function search(SearchRequests $requests): void
     {
         $this->form->validate();
         $this->page = 1;
-        $this->tab = app(SearchTabs::class)->default();
+        $this->tab = $requests->defaultTab();
         $this->switchToFirstNonEmptyTab = true;
     }
 
@@ -82,34 +80,25 @@ class Search extends Component
         $this->page = 1;
     }
 
-    public function clearFilters(): void
+    public function clearFilters(SearchRequests $requests): void
     {
-        $this->filters = app(SearchFilterSet::class)->defaults();
+        $this->filters = $requests->filterDefaults();
         $this->page = 1;
     }
 
-    /**
-     * The term stays; filters and an order the new tab does not declare are dropped.
-     */
-    public function selectTab(string $tab): void
+    public function selectTab(string $tab, SearchRequests $requests): void
     {
-        $this->tab = app(SearchTabs::class)->resolve($tab);
+        $next = $this->request($requests)->selecting($tab);
+
+        $this->tab = $next->rawTab;
         $this->page = 1;
+        $this->filters = $next->rawFilters;
+        $this->form->sort = $next->rawSort;
+    }
 
-        $filterSet = app(SearchFilterSet::class);
-        $declared = $filterSet->parametersOf($this->tab);
-
-        foreach ($filterSet->defaults() as $parameter => $default) {
-            if (! in_array($parameter, $declared, true)) {
-                $this->filters[$parameter] = $default;
-            }
-        }
-
-        $hasTerm = app(TermSanitiser::class)->sanitise($this->form->displayTerm())->isUsable();
-
-        if (! array_key_exists($this->form->sort, app(SearchSorts::class)->options($this->tab, $hasTerm))) {
-            $this->form->sort = SearchSorts::RELEVANCE;
-        }
+    private function request(SearchRequests $requests): SearchRequest
+    {
+        return $requests->from($this->form->term, $this->tab, $this->form->sort, $this->filters);
     }
 
     /**
@@ -119,27 +108,21 @@ class Search extends Component
      */
     public function render(
         SearchFetcher $fetcher,
-        TermSanitiser $sanitiser,
         ContentFetcher $content,
+        SearchRequests $requests,
         SearchTabs $tabs,
-        SearchSorts $sorts,
         SearchFilterSet $filterSet,
     ): View {
-        $filters = $filterSet->validate($this->filters);
-        $term = $this->form->displayTerm();
-        $sanitised = $sanitiser->sanitise($term);
+        $request = $this->request($requests);
 
         $results = null;
         $pages = [];
         $failed = false;
 
-        // A search needs a usable term or at least one filter.
-        $searched = $sanitised->isUsable() || $filters->isActive();
-
-        if ($searched) {
+        if ($request->searched()) {
             try {
-                $results = $this->fetch($fetcher, $tabs, $sorts, $sanitised, $filters);
-                $pages = $this->pageLinks($results->listing->hasMore, $this->linkQuery($filters, $sanitised, $tabs, $sorts));
+                [$results, $request] = $this->fetch($fetcher, $tabs, $request);
+                $pages = $this->pageLinks($results->listing->hasMore, $request->linkQuery());
             } catch (DrupalException $e) {
                 // Visitors get a generic message; the upstream detail goes to the logs.
                 report($e);
@@ -147,25 +130,24 @@ class Search extends Component
             }
         }
 
-        $activeTab = $results?->tab ?? $tabs->resolve($this->tab);
+        $activeTab = $results?->tab ?? $request->tab;
 
         return view()->first(['livewire.search', 'drupal::livewire.search'], [
-            'term' => $term,
-            'highlight' => $sanitised->terms,
-            'searched' => $searched,
-            'hasTerm' => $sanitised->isUsable(),
-            // A term that arrived through the link is never validated, so the message is derived here.
-            'tooShort' => $term !== '' && ! $sanitised->isUsable(),
+            'term' => $request->term,
+            'highlight' => $request->sanitised->terms,
+            'searched' => $request->searched(),
+            'hasTerm' => $request->hasTerm(),
+            'tooShort' => $request->tooShort(),
             'results' => $results,
             'activeTab' => $activeTab,
             'tabs' => $tabs,
             'visibleTabs' => $results?->visibleTabs() ?? [],
-            'active' => $filters,
+            'active' => $request->filters,
             'filterSet' => $filterSet,
-            'sorts' => $sorts->options($activeTab, $sanitised->isUsable()),
-            'sortOrder' => $this->form->sortOrder($activeTab, $sanitised->isUsable()),
-            'unknownSort' => $this->form->hasUnknownSort(),
-            'linkQuery' => $this->linkQuery($filters, $sanitised, $tabs, $sorts),
+            'sorts' => $request->sortOptions($activeTab),
+            'sortOrder' => $request->sortFor($activeTab),
+            'unknownSort' => $request->unknownSort(),
+            'linkQuery' => $request->linkQuery(),
             'options' => $this->filterOptions($filterSet, $content),
             'pages' => $pages,
             'failed' => $failed,
@@ -199,42 +181,27 @@ class Search extends Component
     }
 
     /**
-     * What the pagination and tab links must carry besides their own parameter.
+     * @return array{SearchResults, SearchRequest} The results, and the request as it ended up when the visitor was moved to another tab.
      *
-     * @return array<string, string|int>
-     */
-    private function linkQuery(SearchFilters $filters, SanitisedTerm $term, SearchTabs $tabs, SearchSorts $sorts): array
-    {
-        $sort = $this->form->sortOrder($tabs->resolve($this->tab), $term->isUsable());
-
-        return array_filter([
-            'q' => $this->form->term,
-            'tab' => $this->tab,
-            ...array_map(fn (string|int|bool $value): string|int => $value === true ? 1 : $value, $filters->values),
-            'sort' => $sort === SearchSorts::RELEVANCE ? null : $sort,
-        ]);
-    }
-
-    /**
      * @throws \DateMalformedStringException
      * @throws InvalidArgumentException
      * @throws \JsonException
      */
-    private function fetch(SearchFetcher $fetcher, SearchTabs $tabs, SearchSorts $sorts, SanitisedTerm $term, SearchFilters $filters): SearchResults
+    private function fetch(SearchFetcher $fetcher, SearchTabs $tabs, SearchRequest $request): array
     {
-        $tab = $tabs->resolve($this->tab);
-        $results = $fetcher->search($term, $tab, $this->currentPage(), $filters, $this->form->sortOrder($tab, $term->isUsable()));
+        $results = $fetcher->search($request->sanitised, $request->tab, $this->currentPage(), $request->filters, $request->sortFor($request->tab));
 
         // Only a submit without filters may move the visitor; clicks and pagination keep their tab.
-        if ($this->switchToFirstNonEmptyTab && ! $filters->isActive() && $results->count($tabs->default()) === 0) {
+        if ($this->switchToFirstNonEmptyTab && ! $request->filters->isActive() && $results->count($tabs->default()) === 0) {
             $first = $results->firstNonEmptyTab();
 
             if ($first !== null) {
                 $this->tab = $first;
-                $results = $fetcher->search($term, $first, 1, $filters, $this->form->sortOrder($first, $term->isUsable()));
+                $request = $request->onTab($first);
+                $results = $fetcher->search($request->sanitised, $first, 1, $request->filters, $request->sortFor($first));
             }
         }
 
-        return $results;
+        return [$results, $request];
     }
 }

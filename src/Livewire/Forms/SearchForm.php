@@ -25,27 +25,6 @@ class SearchForm extends Form
     }
 
     /**
-     * The term as shown on the page: trimmed and capped, never altered otherwise.
-     */
-    public function displayTerm(): string
-    {
-        return mb_substr(trim($this->term), 0, app(TermSanitiser::class)->maxLength());
-    }
-
-    /**
-     * The order for a tab; an unknown key means the default.
-     */
-    public function sortOrder(string $tab, bool $hasTerm = true): string
-    {
-        return app(SearchSorts::class)->resolve($this->sort, $tab, $hasTerm);
-    }
-
-    public function hasUnknownSort(): bool
-    {
-        return ! app(SearchSorts::class)->isKnown($this->sort);
-    }
-
-    /**
      * @return array<string, list<mixed>>
      */
     protected function rules(): array
