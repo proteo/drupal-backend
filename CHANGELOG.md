@@ -9,6 +9,7 @@ All notable changes to this package are documented here. The format follows [Kee
 - Which entity types have a path alias, an internal id (`nid` / `tid`) and a system path is decided in one place, the `PathCapability` enum, instead of being spelled in the content type, the factory, the validator and `ItemPath`. Config and messages are unchanged.
 - Rules around a content type's role and flags are asked of one place each: `ContentType::isOptional()` (declared optional, or a Reference), `ContentType::canHaveWildcardSegments()`, `Descriptor::isSearchable()` (search enabled and the type searchable) and `Role::defaultFor()`. `ContentType::$optional` now holds the declared flag only. Behaviour and messages are unchanged.
 - Fetching an item by alias is one class, `ItemLookup::byAlias()`, used by `ContentFetcher::item()`, wildcard resolution and `drupal:validate` (with uncached clients). `WildcardResolver` takes an `ItemLookup` instead of a client closure, and the pass-through `PathResolver` is removed.
+- `SearchRequest` is built by `SearchRequests::from()` and takes the `SearchRequests` as its rules (its constructor has five parameters instead of eight); `SearchRequests` exposes its tabs, sorts, filter set and sanitiser as public properties.
 
 ## 2.0.0 - 2026-10-30
 

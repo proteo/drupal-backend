@@ -3,15 +3,16 @@
 namespace Proteo\DrupalBackend\Search;
 
 /**
- * Builds a SearchRequest from what the URL carried, with the collaborators that decide what is valid.
+ * Builds a SearchRequest from what the URL carried. It holds the collaborators that decide what is valid,
+ * which every request asks of it.
  */
 final readonly class SearchRequests
 {
     public function __construct(
-        private SearchTabs $tabs,
-        private SearchSorts $sorts,
-        private SearchFilterSet $filterSet,
-        private TermSanitiser $sanitiser,
+        public SearchTabs $tabs,
+        public SearchSorts $sorts,
+        public SearchFilterSet $filterSet,
+        public TermSanitiser $sanitiser,
     ) {}
 
     /**
@@ -19,7 +20,7 @@ final readonly class SearchRequests
      */
     public function from(string $term, string $tab, string $sort, array $filters): SearchRequest
     {
-        return new SearchRequest($term, $tab, $sort, $filters, $this->tabs, $this->sorts, $this->filterSet, $this->sanitiser);
+        return new SearchRequest($term, $tab, $sort, $filters, $this);
     }
 
     /**

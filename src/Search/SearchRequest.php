@@ -29,15 +29,12 @@ final readonly class SearchRequest
         public string $rawTab,
         public string $rawSort,
         public array $rawFilters,
-        private SearchTabs $tabs,
-        private SearchSorts $sorts,
-        private SearchFilterSet $filterSet,
-        private TermSanitiser $sanitiser,
+        private SearchRequests $rules,
     ) {
-        $this->term = mb_substr(trim($rawTerm), 0, $sanitiser->maxLength());
-        $this->sanitised = $sanitiser->sanitise($this->term);
-        $this->tab = $tabs->resolve($rawTab);
-        $this->filters = $filterSet->validate($rawFilters);
+        $this->term = mb_substr(trim($rawTerm), 0, $rules->sanitiser->maxLength());
+        $this->sanitised = $rules->sanitiser->sanitise($this->term);
+        $this->tab = $rules->tabs->resolve($rawTab);
+        $this->filters = $rules->filterSet->validate($rawFilters);
     }
 
     public function hasTerm(): bool
@@ -63,7 +60,7 @@ final readonly class SearchRequest
 
     public function unknownSort(): bool
     {
-        return ! $this->sorts->isKnown($this->rawSort);
+        return ! $this->rules->sorts->isKnown($this->rawSort);
     }
 
     /**
@@ -71,7 +68,7 @@ final readonly class SearchRequest
      */
     public function sortFor(string $tab): string
     {
-        return $this->sorts->resolve($this->rawSort, $tab, $this->hasTerm());
+        return $this->rules->sorts->resolve($this->rawSort, $tab, $this->hasTerm());
     }
 
     /**
@@ -81,7 +78,7 @@ final readonly class SearchRequest
      */
     public function sortOptions(string $tab): array
     {
-        return $this->sorts->options($tab, $this->hasTerm());
+        return $this->rules->sorts->options($tab, $this->hasTerm());
     }
 
     /**
@@ -97,17 +94,17 @@ final readonly class SearchRequest
      */
     public function selecting(string $tab): self
     {
-        $tab = $this->tabs->resolve($tab);
-        $declared = $this->filterSet->parametersOf($tab);
+        $tab = $this->rules->tabs->resolve($tab);
+        $declared = $this->rules->filterSet->parametersOf($tab);
         $filters = $this->rawFilters;
 
-        foreach ($this->filterSet->defaults() as $parameter => $default) {
+        foreach ($this->rules->filterSet->defaults() as $parameter => $default) {
             if (! in_array($parameter, $declared, true)) {
                 $filters[$parameter] = $default;
             }
         }
 
-        $sort = array_key_exists($this->rawSort, $this->sorts->options($tab, $this->hasTerm())) ? $this->rawSort : SearchSorts::RELEVANCE;
+        $sort = array_key_exists($this->rawSort, $this->rules->sorts->options($tab, $this->hasTerm())) ? $this->rawSort : SearchSorts::RELEVANCE;
 
         return $this->with($tab, $sort, $filters);
     }
@@ -134,6 +131,6 @@ final readonly class SearchRequest
      */
     private function with(string $tab, string $sort, array $filters): self
     {
-        return new self($this->rawTerm, $tab, $sort, $filters, $this->tabs, $this->sorts, $this->filterSet, $this->sanitiser);
+        return new self($this->rawTerm, $tab, $sort, $filters, $this->rules);
     }
 }
