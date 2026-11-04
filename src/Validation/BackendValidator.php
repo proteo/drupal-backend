@@ -8,6 +8,7 @@ use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
+use Proteo\DrupalBackend\Content\ItemLookup;
 use Proteo\DrupalBackend\Content\WildcardResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -345,7 +346,7 @@ class BackendValidator
         $resolver = new WildcardResolver(
             $this->descriptor,
             $this->content,
-            fn (ContentType $target): DrupalClient => $this->drupal->client($this->descriptor->source($target->source)),
+            new ItemLookup(fn (ContentType $target): DrupalClient => $this->drupal->client($this->descriptor->source($target->source))),
         );
 
         foreach ($names as $name) {

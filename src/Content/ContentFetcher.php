@@ -7,7 +7,6 @@ use InvalidArgumentException as InvalidArgument;
 use LogicException;
 use Proteo\DrupalBackend\Cache\CachedDrupal;
 use Proteo\DrupalBackend\Cache\DrupalManager;
-use Proteo\DrupalBackend\Client\PathResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\RelationKind;
@@ -25,6 +24,8 @@ class ContentFetcher
     private const int OPTIONS_PER_PAGE = 50;
 
     private const int OPTIONS_CAP = 200;
+
+    private ?ItemLookup $lookup = null;
 
     private ?WildcardResolver $resolver = null;
 
@@ -44,22 +45,21 @@ class ContentFetcher
     public function item(string $contentType, string $alias, array $wildcards = []): Entity
     {
         $type = $this->descriptor->contentType($contentType);
-        $drupal = $this->drupalFor($type);
-
-        $itemPath = $type->itemPath()->compose($wildcards, $alias);
-
-        $path = (new PathResolver($drupal))->resolve($itemPath, $type->resourceType(), $type->bundle);
-
-        $response = $drupal->item($path->resource(), $path->uuid(), $type->includeQuery('item'));
+        $response = $this->lookup()->byAlias($type, $alias, $wildcards);
 
         $bound = $this->wildcards()->resolve($type, $wildcards, $response->document);
 
         return $this->content->entity($contentType, $response->data(), $response->document, $bound);
     }
 
+    private function lookup(): ItemLookup
+    {
+        return $this->lookup ??= new ItemLookup($this->drupalFor(...));
+    }
+
     private function wildcards(): WildcardResolver
     {
-        return $this->resolver ??= new WildcardResolver($this->descriptor, $this->content, $this->drupalFor(...));
+        return $this->resolver ??= new WildcardResolver($this->descriptor, $this->content, $this->lookup());
     }
 
     /**

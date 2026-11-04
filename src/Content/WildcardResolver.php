@@ -2,14 +2,10 @@
 
 namespace Proteo\DrupalBackend\Content;
 
-use Closure;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Proteo\DrupalBackend\Cache\CachedDrupal;
-use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
-use Proteo\DrupalBackend\Client\PathResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
@@ -25,12 +21,12 @@ use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 class WildcardResolver
 {
     /**
-     * @param  Closure(ContentType): (CachedDrupal|DrupalClient)  $drupalFor  The client of a content type's Source; the validator passes uncached ones.
+     * @param  ItemLookup  $lookup  Fetches a bound entity by alias; the validator passes one with uncached clients.
      */
     public function __construct(
         private readonly Descriptor $descriptor,
         private readonly ContentMapper $content,
-        private readonly Closure $drupalFor,
+        private readonly ItemLookup $lookup,
     ) {}
 
     /**
@@ -99,11 +95,7 @@ class WildcardResolver
     private function fetch(string $name, string $value): Entity
     {
         $target = $this->descriptor->contentType($name);
-        $drupal = ($this->drupalFor)($target);
-        $alias = $target->itemPath()->compose([], $value);
-
-        $path = (new PathResolver($drupal))->resolve($alias, $target->resourceType(), $target->bundle);
-        $response = $drupal->item($path->resource(), $path->uuid(), $target->includeQuery('item'));
+        $response = $this->lookup->byAlias($target, $value);
 
         return $this->content->entity($name, $response->data(), $response->document);
     }
