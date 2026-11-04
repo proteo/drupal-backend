@@ -84,6 +84,22 @@ final readonly class ContentType
     }
 
     /**
+     * Whether a missing or failing resource of the type is tolerated: declared `optional`, or a Reference.
+     */
+    public function isOptional(): bool
+    {
+        return $this->optional || $this->role === Role::Reference;
+    }
+
+    /**
+     * Whether the path structure may carry wildcard segments: only a served Primary node type.
+     */
+    public function canHaveWildcardSegments(): bool
+    {
+        return $this->served && $this->role === Role::Primary && $this->entityType === 'node';
+    }
+
+    /**
      * The reserved `fields` entry naming Drupal's internal id for this entity type: `nid` or `tid`.
      */
     public function internalIdKey(): ?string

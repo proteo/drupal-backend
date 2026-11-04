@@ -255,7 +255,7 @@ class ContractGenerator
      */
     private function nativeSearch(ContentType $type): array
     {
-        if (! $this->descriptor->search->enabled || ! $type->searchable) {
+        if (! $this->descriptor->isSearchable($type)) {
             return [];
         }
 

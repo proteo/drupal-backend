@@ -7,6 +7,7 @@ All notable changes to this package are documented here. The format follows [Kee
 ### Changed
 
 - Which entity types have a path alias, an internal id (`nid` / `tid`) and a system path is decided in one place, the `PathCapability` enum, instead of being spelled in the content type, the factory, the validator and `ItemPath`. Config and messages are unchanged.
+- Rules around a content type's role and flags are asked of one place each: `ContentType::isOptional()` (declared optional, or a Reference), `ContentType::canHaveWildcardSegments()`, `Descriptor::isSearchable()` (search enabled and the type searchable) and `Role::defaultFor()`. `ContentType::$optional` now holds the declared flag only. Behaviour and messages are unchanged.
 
 ## 2.0.0 - 2026-10-30
 

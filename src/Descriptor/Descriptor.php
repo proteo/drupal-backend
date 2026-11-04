@@ -57,6 +57,14 @@ final readonly class Descriptor
     }
 
     /**
+     * Whether the type has a search tab and suggestions: search is on and the type is searchable.
+     */
+    public function isSearchable(ContentType $type): bool
+    {
+        return $this->search->enabled && $type->searchable;
+    }
+
+    /**
      * @return array<string, ContentType>
      */
     public function ofRole(Role $role): array

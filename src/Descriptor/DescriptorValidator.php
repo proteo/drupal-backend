@@ -315,7 +315,7 @@ class DescriptorValidator
         }
 
         // The entity type decides the role; `role` may only narrow a node to a Page or Reference.
-        $isNode = $type->entityType === 'node';
+        $isNode = Role::defaultFor($type->entityType) !== Role::Facet;
         if ($isNode && $type->role === Role::Facet) {
             $problems[] = "$at.role: a node is a Primary, Page or Reference, not a Facet.";
         }
@@ -381,7 +381,7 @@ class DescriptorValidator
                 $relation = $filter->relation === null ? null : ($type->relations[$filter->relation] ?? null);
                 if ($relation === null || $relation->kind !== RelationKind::Content) {
                     $problems[] = "$at.relation: an equals filter compares against a content relation, got [".($filter->relation ?? '').'].';
-                } elseif ($descriptor->search->enabled && $type->searchable && ($target = $descriptor->contentTypes[$relation->to] ?? null) !== null && $target->titleAttribute === null) {
+                } elseif ($descriptor->isSearchable($type) && ($target = $descriptor->contentTypes[$relation->to] ?? null) !== null && $target->titleAttribute === null) {
                     // The choices of the filter are the target's entries, listed by their title.
                     $problems[] = "content_types.$target->key.search.title_attribute: required to offer the choices of filter [$filter->key].";
                 }
@@ -464,7 +464,7 @@ class DescriptorValidator
 
         $at = "content_types.$type->key.path_structure";
 
-        if (! $type->served || $type->role !== Role::Primary || $type->entityType !== 'node') {
+        if (! $type->canHaveWildcardSegments()) {
             $problems[] = "$at: wildcard segments are only for served Primary node types; [$type->key] is not one. Remove [".implode(', ', $names).'].';
         }
 

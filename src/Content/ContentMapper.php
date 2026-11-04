@@ -12,7 +12,6 @@ use Proteo\DrupalBackend\Descriptor\Field;
 use Proteo\DrupalBackend\Descriptor\FieldType;
 use Proteo\DrupalBackend\Descriptor\Relation;
 use Proteo\DrupalBackend\Descriptor\RelationKind;
-use Proteo\DrupalBackend\Descriptor\Role;
 use Proteo\DrupalBackend\Descriptor\Source;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Search\PlainText;
@@ -137,7 +136,7 @@ class ContentMapper
         try {
             return $this->build($type, $resource, $document, []);
         } catch (DrupalBadResponse $exception) {
-            if (! $this->isOptional($type)) {
+            if (! $type->isOptional()) {
                 throw $exception;
             }
 
@@ -268,7 +267,7 @@ class ContentMapper
         } catch (DrupalBadResponse $exception) {
             $target = $relation->to === null ? null : $this->descriptor->contentType($relation->to);
 
-            if (! $relation->optional && ($target === null || ! $this->isOptional($target))) {
+            if (! $relation->optional && ($target === null || ! $target->isOptional())) {
                 throw $exception;
             }
 
@@ -360,11 +359,6 @@ class ContentMapper
         }
 
         return str_replace($search, $replace, $html);
-    }
-
-    private function isOptional(ContentType $type): bool
-    {
-        return $type->optional || $type->role === Role::Reference;
     }
 
     /**

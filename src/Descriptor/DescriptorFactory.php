@@ -172,7 +172,7 @@ class DescriptorFactory
         // Only a node can be a Primary; `role` is written to pick a Page or Reference instead.
         $role = isset($data['role'])
             ? $this->enum(Role::class, $data['role'], "$at.role")
-            : ($entityType === 'node' ? Role::Primary : Role::Facet);
+            : Role::defaultFor($entityType);
         $bundle = isset($data['bundle']) ? $this->string($data, 'bundle', $at) : $entityType;
         $listing = $this->map($data, 'listing');
         $search = $this->map($data, 'search');
@@ -236,7 +236,7 @@ class DescriptorFactory
                 : ($searchable ? [$this->defaultTitleAttribute($data, $entityType) => 1] : []),
             relatedTermFields: array_map('intval', $this->map($search, 'related_term_fields')),
             referencedBy: array_map('strval', $this->map($data, 'referenced_by')),
-            optional: (bool) ($data['optional'] ?? $role === Role::Reference),
+            optional: (bool) ($data['optional'] ?? false),
             seo: isset($data['seo']) ? $this->seo($this->array($data['seo'], "$at.seo")) : null,
             views: array_map('strval', $this->map($data, 'views')),
             routes: array_map('strval', $this->map($data, 'routes')),

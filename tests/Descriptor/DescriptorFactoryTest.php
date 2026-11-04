@@ -67,8 +67,8 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $this->assertTrue($descriptor->contentType('talk')->searchable);
         $this->assertFalse($descriptor->contentType('resource')->searchable);
         $this->assertSame(['talk', 'workshop', 'topic', 'track'], array_keys($descriptor->searchableTypes()));
-        $this->assertTrue($descriptor->contentType('review')->optional);
-        $this->assertFalse($descriptor->contentType('talk')->optional);
+        $this->assertTrue($descriptor->contentType('review')->isOptional());
+        $this->assertFalse($descriptor->contentType('talk')->isOptional());
     }
 
     public function test_roles_and_facets_can_be_queried(): void
