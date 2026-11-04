@@ -214,9 +214,6 @@ class NativeSearchBackend implements SearchBackend
      */
     private function mapItems(string $key, array $data, JsonApiDocument $document): Collection
     {
-        $entities = collect($data)->map(fn (array $item): Entity => $this->content->map($key, $item, $document))->values();
-        $this->content->decorate($document);
-
-        return $entities;
+        return $this->content->entities($key, array_values($data), $document)->values();
     }
 }

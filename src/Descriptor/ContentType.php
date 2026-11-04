@@ -182,6 +182,16 @@ final readonly class ContentType
     }
 
     /**
+     * The query part for a context's includes: empty when it has none.
+     *
+     * @return array{include?: string}
+     */
+    public function includeQuery(string $context): array
+    {
+        return ($include = $this->include($context)) === '' ? [] : ['include' => $include];
+    }
+
+    /**
      * The `include` parameter for the named relations. A dotted name (`documents.file`) goes one level
      * deeper: the relation, then a relation of its target type.
      *

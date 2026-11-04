@@ -50,15 +50,11 @@ class ContentFetcher
 
         $path = (new PathResolver($drupal))->resolve($itemPath, $type->resourceType(), $type->bundle);
 
-        $query = ($include = $type->include('item')) === '' ? [] : ['include' => $include];
-        $response = $drupal->item($path->resource(), $path->uuid(), $query);
+        $response = $drupal->item($path->resource(), $path->uuid(), $type->includeQuery('item'));
 
         $bound = $this->wildcards()->resolve($type, $wildcards, $response->document);
 
-        $entity = $this->content->map($contentType, $response->data(), $response->document, $bound);
-        $this->content->decorate($response->document);
-
-        return $entity;
+        return $this->content->entity($contentType, $response->data(), $response->document, $bound);
     }
 
     private function wildcards(): WildcardResolver
@@ -93,19 +89,13 @@ class ContentFetcher
             $query['filter['.$narrow->via.'.id]'] = $uuid;
         }
 
-        if (($include = $type->include('listing')) !== '') {
-            $query['include'] = $include;
-        }
+        $query += $type->includeQuery('listing');
 
         $response = $this->drupalFor($type)->collection($type->collectionPath, $query, $limit, $limit * (max(1, $page) - 1));
 
-        $entities = collect($response->data())
-            ->filter(fn (array $item): bool => $type->isVisible($item))
-            ->map(fn (array $item): Entity => $this->content->map($contentType, $item, $response->document))
-            ->values();
-        $this->content->decorate($response->document);
+        $visible = array_filter($response->data(), fn (array $item): bool => $type->isVisible($item));
 
-        return new Listing($entities, $response->hasMore);
+        return new Listing($this->content->entities($contentType, array_values($visible), $response->document), $response->hasMore);
     }
 
     /**
@@ -173,10 +163,7 @@ class ContentFetcher
         }
 
         // A malformed Reference is dropped and logged by the mapper.
-        $entity = $this->content->mapOrNull($contentType, $response->data(), $response->document);
-        $this->content->decorate($response->document);
-
-        return $entity;
+        return $this->content->entityOrNull($contentType, $response->data(), $response->document);
     }
 
     private function drupalFor(ContentType $type): CachedDrupal

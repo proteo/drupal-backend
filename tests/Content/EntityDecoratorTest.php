@@ -87,6 +87,31 @@ class EntityDecoratorTest extends DescriptorTestCase
         $this->assertSame('x-'.$talks[0]->speakers[0]->id, $talks[0]->speakers[0]->extra('label'));
     }
 
+    public function test_entities_decorates_the_whole_batch_once_and_keeps_the_keys(): void
+    {
+        $mapper = $this->mapper(['talk' => RecordingDecorator::class]);
+        $document = new JsonApiDocument($this->fakeCollection('talk', [$this->fakeEntity('talk', ['id' => 'b1']), $this->fakeEntity('talk', ['id' => 'b2'])]));
+
+        $talks = $mapper->entities('talk', ['first' => $document->data()[0], 'second' => $document->data()[1]], $document);
+
+        $this->assertSame(['first', 'second'], $talks->keys()->all());
+        $this->assertCount(1, array_filter(RecordingDecorator::$calls, fn (array $ids): bool => in_array('b1', $ids, true)));
+        $this->assertContains(['b1', 'b2'], RecordingDecorator::$calls);
+        $this->assertSame('x-b2', $talks['second']->extra('label'));
+    }
+
+    public function test_entity_and_entity_or_null_decorate_but_map_leaves_it_to_the_caller(): void
+    {
+        $mapper = $this->mapper(['talk' => RecordingDecorator::class]);
+        $one = new JsonApiDocument($this->fakeItem($this->fakeEntity('talk', ['id' => 'b1'])));
+        $two = new JsonApiDocument($this->fakeItem($this->fakeEntity('talk', ['id' => 'b2'])));
+        $three = new JsonApiDocument($this->fakeItem($this->fakeEntity('talk', ['id' => 'b3'])));
+
+        $this->assertSame('x-b1', $mapper->entity('talk', $one->data(), $one)->extra('label'));
+        $this->assertSame('x-b2', $mapper->entityOrNull('talk', $two->data(), $two)?->extra('label'));
+        $this->assertNull($mapper->map('talk', $three->data(), $three)->extra('label'));
+    }
+
     public function test_an_entity_appearing_twice_is_decorated_once_by_id(): void
     {
         $mapper = $this->mapper(['talk' => RecordingDecorator::class]);

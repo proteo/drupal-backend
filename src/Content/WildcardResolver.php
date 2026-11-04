@@ -103,11 +103,8 @@ class WildcardResolver
         $alias = $target->itemPath()->compose([], $value);
 
         $path = (new PathResolver($drupal))->resolve($alias, $target->resourceType(), $target->bundle);
-        $response = $drupal->item($path->resource(), $path->uuid(), ($include = $target->include('item')) === '' ? [] : ['include' => $include]);
+        $response = $drupal->item($path->resource(), $path->uuid(), $target->includeQuery('item'));
 
-        $entity = $this->content->map($name, $response->data(), $response->document);
-        $this->content->decorate($response->document);
-
-        return $entity;
+        return $this->content->entity($name, $response->data(), $response->document);
     }
 }

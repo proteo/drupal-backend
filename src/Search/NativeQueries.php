@@ -49,7 +49,7 @@ final readonly class NativeQueries
         $query += $this->filters($type, $filters);
 
         if ($active) {
-            $query += array_filter(['include' => $type->include('listing'), 'sort' => $sort]);
+            $query += $type->includeQuery('listing') + array_filter(['sort' => $sort]);
         } else {
             $query['fields['.$type->resourceType().']'] = implode(',', array_filter([$type->titleAttribute(), ...$type->conditionAttributes()]));
         }

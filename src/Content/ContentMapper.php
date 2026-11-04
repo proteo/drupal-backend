@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Content;
 
 use Illuminate\Container\Container;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Descriptor\ContentType;
@@ -25,8 +26,8 @@ use WeakMap;
  * optional relation is dropped and logged. Text and image preparation
  * happens here, once, using the entity's own Source.
  *
- * Every entity mapped from one document shares that document's Extras; the
- * caller runs decorate() once the whole response is mapped.
+ * Every entity mapped from one document shares that document's Extras. entity(), entities() and
+ * entityOrNull() run decorate() once the response is mapped; map() leaves that to the caller.
  */
 class ContentMapper
 {
@@ -65,6 +66,54 @@ class ContentMapper
     }
 
     /**
+     * One entity, with its type's decorators run over everything mapped from the document so far.
+     *
+     * @param  array<string, mixed>  $resource
+     * @param  array<string, Entity>  $bound
+     *
+     * @throws DrupalBadResponse
+     */
+    public function entity(string $contentType, array $resource, JsonApiDocument $document, array $bound = []): Entity
+    {
+        $entity = $this->map($contentType, $resource, $document, $bound);
+        $this->decorate($document);
+
+        return $entity;
+    }
+
+    /**
+     * Several resources of one type from one document, decorated once for the whole batch. Keys are kept.
+     *
+     * @param  array<array-key, array<string, mixed>>  $resources
+     * @return Collection<array-key, Entity>
+     *
+     * @throws DrupalBadResponse
+     */
+    public function entities(string $contentType, array $resources, JsonApiDocument $document): Collection
+    {
+        $entities = collect($resources)->map(fn (array $resource): Entity => $this->map($contentType, $resource, $document));
+        $this->decorate($document);
+
+        return $entities;
+    }
+
+    /**
+     * Like entity(), for content that may be missing; see mapOrNull().
+     *
+     * @param  array<string, mixed>  $resource
+     */
+    public function entityOrNull(string $contentType, array $resource, JsonApiDocument $document): ?Entity
+    {
+        $entity = $this->mapOrNull($contentType, $resource, $document);
+        $this->decorate($document);
+
+        return $entity;
+    }
+
+    /**
+     * Maps one resource without decorating. Only for a caller that maps more resources of the same
+     * document and decorates it afterwards; everything else wants entity(), entities() or entityOrNull().
+     *
      * @param  array<string, mixed>  $resource
      * @param  array<string, Entity>  $bound  Entities the type's wildcard segments resolved to, by wildcard name.
      *

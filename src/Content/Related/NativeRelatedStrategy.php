@@ -5,7 +5,6 @@ namespace Proteo\DrupalBackend\Content\Related;
 use Illuminate\Support\Collection;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\CollectionRequest;
-use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Descriptor\ContentType;
@@ -81,15 +80,19 @@ class NativeRelatedStrategy implements RelatedStrategy
             ?: $typeOrder[$a['type']->key] <=> $typeOrder[$b['type']->key]
             ?: strcmp($a['item']['id'], $b['item']['id']));
 
-        $entities = collect(array_slice($candidates, 0, $request->limit))
-            ->map(fn (array $candidate): Entity => $this->content->map($candidate['type']->key, $candidate['item'], $candidate['document']))
-            ->values();
+        // Each document holds one type, so a document's candidates are decorated together.
+        $entities = [];
+        $taken = array_slice($candidates, 0, $request->limit, true);
 
-        foreach (collect($candidates)->take($request->limit)->pluck('document')->unique(fn (JsonApiDocument $document): string => spl_object_id($document)) as $document) {
-            $this->content->decorate($document);
+        foreach (collect($taken)->groupBy(fn (array $candidate): int => spl_object_id($candidate['document']), preserveKeys: true) as $group) {
+            $first = $group->first();
+
+            foreach ($this->content->entities($first['type']->key, $group->map(fn (array $candidate): array => $candidate['item'])->all(), $first['document']) as $id => $entity) {
+                $entities[$id] = $entity;
+            }
         }
 
-        return $entities;
+        return collect(array_map(fn (string $id): Entity => $entities[$id], array_keys($taken)))->values();
     }
 
     /**
