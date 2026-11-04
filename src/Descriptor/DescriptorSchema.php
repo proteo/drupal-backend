@@ -3,9 +3,9 @@
 namespace Proteo\DrupalBackend\Descriptor;
 
 /**
- * Every key of the `drupal` config, by path: the one place that says
- * which keys exist. The factory reads its known Source keys from here, the
- * validators warn about keys outside it.
+ * Every key of the `drupal` config, by path: the one place that says which keys exist.
+ * Unknown keys are reported against it. The factory reads the keys as it normalises them;
+ * a test keeps the two in step by checking that every key listed here is read.
  *
  * In a tree, `true` is a leaf (a scalar, a list, or a map the package does not
  * look inside) and the `*` key stands for any name the project chooses.
@@ -13,55 +13,12 @@ namespace Proteo\DrupalBackend\Descriptor;
 final class DescriptorSchema
 {
     /**
-     * Paths where a reference page starts a new table. A key belongs to the
-     * longest of these that is a proper prefix of its path.
-     */
-    public const array SECTIONS = [
-        '',
-        'sources.*',
-        'destinations.*',
-        'search',
-        'routes',
-        'cache_flush_webhook',
-        'limits',
-        'content_types.*',
-        'content_types.*.fields.*',
-        'content_types.*.relations.*',
-        'content_types.*.listing',
-        'content_types.*.search',
-        'content_types.*.search.filters.*',
-        'content_types.*.conditions.*',
-        'content_types.*.seo',
-    ];
-
-    /** Sections documented on the Descriptor reference page; the rest are on the Configuration reference. */
-    public const string DESCRIPTOR_SECTION = 'content_types.*';
-
-    /**
      * The top-level settings of `config/drupal.php` that the provider merges as defaults;
      * everything else in the shipped file is an example that only a published copy has.
      *
      * @var list<string>
      */
     public const array INFRASTRUCTURE_KEYS = ['connect_timeout', 'timeout', 'retries', 'retry_delay_ms', 'cache', 'related'];
-
-    /**
-     * Shipped defaults in `config/drupal.php`, merged by the provider; a project's own file wins.
-     *
-     * @var list<string>
-     */
-    public const array APP_CONFIG = [
-        'drupal.connect_timeout',
-        'drupal.timeout',
-        'drupal.retries',
-        'drupal.retry_delay_ms',
-        'drupal.cache.enabled',
-        'drupal.cache.fresh',
-        'drupal.cache.stale',
-        'drupal.cache.negative',
-        'drupal.cache.store',
-        'drupal.related.max_requests',
-    ];
 
     /**
      * @return array<string, mixed>
@@ -154,25 +111,6 @@ final class DescriptorSchema
     }
 
     /**
-     * Every documentable key, grouped by the section's table, relative to it
-     * (`suggestions.limit`, not `search.suggestions.limit`). A section's own head
-     * appears in its parent (`fields`, `search`).
-     *
-     * @return array<string, list<string>> Section path => keys
-     */
-    public static function sections(): array
-    {
-        $sections = array_fill_keys(self::SECTIONS, []);
-
-        foreach (self::rows(self::tree(), '') as $path) {
-            $section = self::sectionOf($path);
-            $sections[$section][] = $section === '' ? $path : substr($path, strlen($section) + 1);
-        }
-
-        return $sections;
-    }
-
-    /**
      * @param  array<string, mixed>  $config  The `drupal` config.
      * @return list<string> One message per key the schema does not know.
      */
@@ -183,56 +121,6 @@ final class DescriptorSchema
         self::walk(self::tree(), $config, '', $problems);
 
         return $problems;
-    }
-
-    /**
-     * Leaves, and the heads of the sections that get their own table.
-     *
-     * @param  array<string, mixed>  $node
-     * @return list<string>
-     */
-    private static function rows(array $node, string $prefix): array
-    {
-        $rows = [];
-
-        foreach ($node as $key => $child) {
-            $path = $prefix === '' ? (string) $key : "$prefix.$key";
-
-            if ($key === '*') {
-                if (is_array($child)) {
-                    // The wildcard itself is not a row; its children are the section's rows.
-                    array_push($rows, ...self::rows($child, $path));
-                }
-
-                continue;
-            }
-
-            $isLeaf = $child === true || array_keys($child) === ['*'] && $child['*'] === true;
-            $isHead = in_array($path, self::SECTIONS, true) || in_array("$path.*", self::SECTIONS, true);
-
-            if ($isLeaf || $isHead) {
-                $rows[] = $path;
-            }
-
-            if (! $isLeaf) {
-                array_push($rows, ...self::rows($child, $path));
-            }
-        }
-
-        return $rows;
-    }
-
-    private static function sectionOf(string $path): string
-    {
-        $best = '';
-
-        foreach (self::SECTIONS as $section) {
-            if ($section !== '' && str_starts_with($path, $section.'.') && strlen($section) > strlen($best)) {
-                $best = $section;
-            }
-        }
-
-        return $best;
     }
 
     /**

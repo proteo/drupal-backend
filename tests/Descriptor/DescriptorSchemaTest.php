@@ -42,21 +42,4 @@ class DescriptorSchemaTest extends TestCase
 
         $this->assertSame([], DescriptorSchema::unknownKeys($config));
     }
-
-    public function test_sections_list_keys_relative_to_their_table(): void
-    {
-        $sections = DescriptorSchema::sections();
-
-        $this->assertContains('native_limit', $sections['search']);
-        $this->assertContains('term.min', $sections['search']);
-        $this->assertContains('cache_flush_webhook.secret', $sections['sources.*']);
-        $this->assertContains('fields', $sections['content_types.*']);
-        $this->assertContains('listing', $sections['content_types.*']);
-        $this->assertContains('per_page', $sections['content_types.*.listing']);
-        $this->assertContains('term_fields', $sections['content_types.*.search']);
-        $this->assertNotContains('per_page', $sections['content_types.*']);
-        $this->assertContains('sources', $sections['']);
-        $this->assertContains('type', $sections['content_types.*.search.filters.*']);
-        $this->assertNotContains('native_limit', $sections['content_types.*']);
-    }
 }

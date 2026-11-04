@@ -27,7 +27,7 @@ class DescriptorFactory
             throw $removed === [] ? InvalidDescriptor::schemaMismatch($version) : InvalidDescriptor::removedKeys($removed);
         }
 
-        if (($removed = RemovedKeys::in($config, RemovedKeys::ENFORCED)) !== []) {
+        if (($removed = RemovedKeys::in($config)) !== []) {
             throw InvalidDescriptor::removedKeys($removed);
         }
 
