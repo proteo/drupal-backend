@@ -8,9 +8,15 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
+use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityFactory;
+use Proteo\DrupalBackend\Content\File;
 use Proteo\DrupalBackend\Content\Image;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Descriptor\Field;
+use Proteo\DrupalBackend\Descriptor\FieldType;
+use Proteo\DrupalBackend\Descriptor\Relation;
+use Proteo\DrupalBackend\Descriptor\RelationKind;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Testing\FakesDrupal;
 use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
@@ -38,24 +44,71 @@ class FakesDrupalTest extends DescriptorTestCase
      */
     public static function fixtures(): array
     {
-        return ['conference' => ['conference'], 'article' => ['article']];
+        return ['conference' => ['conference'], 'article' => ['article'], 'blog' => ['blog'], 'maximal' => ['maximal']];
     }
 
+    /**
+     * What the fake writes for an entity is what the mapper reads back: identity, every field and every relation,
+     * for every content type. The forms are tolerant of the mapper's formatting (html and excerpt are cleaned).
+     */
     #[DataProvider('fixtures')]
-    public function test_every_content_type_of_a_fixture_maps_back_to_an_entity(string $fixture): void
+    public function test_every_content_type_of_a_fixture_maps_back_to_what_was_faked(string $fixture): void
     {
         $mapper = $this->use($fixture);
 
         foreach ($this->descriptor->contentTypes as $type) {
             $entity = $this->fakeEntity($type->key);
-            $document = new JsonApiDocument($this->fakeItem($entity));
-
-            $mapped = $mapper->map($type->key, $entity[0], $document);
+            $resource = $entity[0];
+            $mapped = $mapper->map($type->key, $resource, new JsonApiDocument($this->fakeItem($entity)));
 
             $this->assertSame($type->key, $mapped->type);
-            foreach ($type->fields as $name => $field) {
-                $this->assertNotNull($mapped->$name, "$type->key.$name");
+            $this->assertSame($resource['id'], $mapped->id, "$type->key.id");
+
+            if ($type->hasAlias()) {
+                $this->assertSame(data_get($resource['attributes'], $type->pathSource ?? 'path'), $mapped->path, "$type->key.path");
             }
+
+            if ($type->internalIdSource() !== null) {
+                $this->assertSame((int) data_get($resource['attributes'], (string) $type->internalIdSource()), $type->itemPath()->internalId($resource), "$type->key.internal id");
+            }
+
+            foreach ($type->fields as $name => $field) {
+                $this->assertFieldRoundTrips($field, data_get($resource['attributes'], $field->source), $mapped->$name, "$type->key.$name");
+            }
+
+            foreach ($type->relations as $name => $relation) {
+                $this->assertRelationRoundTrips($relation, $mapped->$name, "$type->key.$name");
+            }
+        }
+    }
+
+    private function assertFieldRoundTrips(Field $field, mixed $written, mixed $read, string $at): void
+    {
+        match ($field->type) {
+            FieldType::String, FieldType::Date, FieldType::Integer, FieldType::Boolean => $this->assertSame($written, $read, $at),
+            FieldType::Html => $this->assertStringContainsString(strip_tags((string) $written), (string) $read, $at),
+            FieldType::Excerpt => $this->assertNotSame('', (string) $read, $at),
+        };
+    }
+
+    private function assertRelationRoundTrips(Relation $relation, mixed $read, string $at): void
+    {
+        $expected = match ($relation->kind) {
+            RelationKind::Content => Entity::class,
+            RelationKind::Image => Image::class,
+            RelationKind::File => File::class,
+        };
+
+        if ($relation->many) {
+            $this->assertIsArray($read, $at);
+            $this->assertCount(1, $read, $at);
+            $read = $read[0];
+        }
+
+        $this->assertInstanceOf($expected, $read, $at);
+
+        if ($relation->kind === RelationKind::Content) {
+            $this->assertSame($relation->to, $read->type, $at);
         }
     }
 
