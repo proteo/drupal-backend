@@ -245,7 +245,7 @@ class DescriptorFactory
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
             pathSource: $reserved['path'] ?? null,
             internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
-            served: $role !== Role::Page && $role !== Role::Reference && (in_array($entityType, ['node', 'taxonomy_term'], true) || isset($data['path_structure']) || isset($listing['path'])),
+            served: $role !== Role::Page && $role !== Role::Reference && (PathCapability::tryFrom($entityType) !== null || isset($data['path_structure']) || isset($listing['path'])),
         );
     }
 

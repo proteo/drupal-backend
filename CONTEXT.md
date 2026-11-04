@@ -18,6 +18,7 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 - **Alias**: the `{alias}` slot of a path structure, the last part of an item path. It is the identity of a content item; other URL segments are not compared with the item's relations.
 - **Item path**: the full Drupal path of an item: the alias prefix, then the wildcard values, then the alias; or its system path when it has no alias. It is stored in the item's path attribute and is what Drupal resolves.
 - **System path**: Drupal's internal path for an entity (`/node/84`, `/taxonomy/term/5`). It stands in for the alias of an item that has none, when its content type opts in.
+- **Path capability**: what an entity type can do with paths, decided by the entity type name alone: only `node` and `taxonomy_term` have a path alias, an internal id (`nid` / `tid`), a system path and can be bound by a wildcard segment. Every other entity type has none of these, and nothing extends the list.
 - **Content generation**: one counter included in every cache key; bumping it invalidates all cached content of that Source; each Source has its own.
 - **Fresh / stale window**: 5 min / 24 h by default (`drupal.cache.fresh` and `drupal.cache.stale`, shipped in the package's `config/drupal.php`). Inside the stale window a failed refresh keeps serving the stale copy.
 

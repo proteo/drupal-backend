@@ -5,6 +5,7 @@ namespace Proteo\DrupalBackend\Content;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Proteo\DrupalBackend\Descriptor\ContentType;
+use Proteo\DrupalBackend\Descriptor\PathCapability;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 
 /**
@@ -186,7 +187,7 @@ final readonly class ItemPath
      */
     public function systemPath(int $id): string
     {
-        return ($this->type->entityType === 'taxonomy_term' ? '/taxonomy/term/' : '/node/').$id;
+        return ($this->type->pathCapability() ?? PathCapability::Node)->systemPath($id);
     }
 
     /**
@@ -195,11 +196,9 @@ final readonly class ItemPath
      */
     public function routePattern(string $aliasPattern): string
     {
-        return match ($this->type->internalIdKey()) {
-            'nid' => "(?:$aliasPattern)|node/[1-9][0-9]*",
-            'tid' => "(?:$aliasPattern)|taxonomy/term/[1-9][0-9]*",
-            default => $aliasPattern,
-        };
+        $capability = $this->type->pathCapability();
+
+        return $capability === null ? $aliasPattern : "(?:$aliasPattern)|{$capability->systemPathPattern()}";
     }
 
     /**

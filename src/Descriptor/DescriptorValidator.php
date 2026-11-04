@@ -231,9 +231,9 @@ class DescriptorValidator
         $at = "content_types.$type->key.fields.path";
 
         if ($type->hasAlias() && $type->pathSource === null) {
-            $problems[] = "$at: required on node and taxonomy_term types; declare the Drupal attribute holding the path alias, e.g. ['source' => 'path'].";
+            $problems[] = "$at: required on ".PathCapability::names()." types; declare the Drupal attribute holding the path alias, e.g. ['source' => 'path'].";
         } elseif (! $type->hasAlias() && $type->pathSource !== null) {
-            $problems[] = "$at: [$type->entityType] has no path alias; only node and taxonomy_term types declare a path.";
+            $problems[] = "$at: [$type->entityType] has no path alias; only ".PathCapability::names().' types declare a path.';
         } elseif ($type->pathSource === '') {
             $problems[] = "$at.source: must name the Drupal attribute holding the path alias.";
         }
@@ -242,7 +242,7 @@ class DescriptorValidator
             $at = "content_types.$type->key.fields.$key";
 
             if ($key !== $type->internalIdKey()) {
-                $problems[] = "$at: only ".($key === 'nid' ? 'node' : 'taxonomy_term')." types declare [$key]".($type->internalIdKey() === null ? '.' : "; [$type->entityType] declares [{$type->internalIdKey()}].");
+                $problems[] = "$at: only ".PathCapability::forInternalIdKey($key)?->value." types declare [$key]".($type->internalIdKey() === null ? '.' : "; [$type->entityType] declares [{$type->internalIdKey()}].");
             } elseif ($source === '') {
                 $problems[] = "$at.source: must name the Drupal attribute holding the internal id, e.g. drupal_internal__$key.";
             }
@@ -495,8 +495,8 @@ class DescriptorValidator
 
             if ($target === null) {
                 $problems[] = "$at: wildcard [$name] is not a declared content type.";
-            } elseif (! in_array($target->entityType, ['node', 'taxonomy_term'], true)) {
-                $problems[] = "$at: wildcard [$name] names a [$target->entityType] type, which has no path alias; only node and taxonomy_term types can be bound.";
+            } elseif ($target->pathCapability() === null) {
+                $problems[] = "$at: wildcard [$name] names a [$target->entityType] type, which has no path alias; only ".PathCapability::names().' types can be bound.';
             } elseif ($target->pathStructure->wildcards() !== []) {
                 $problems[] = "$at: wildcard [$name] names a type that has wildcard segments itself, so its Drupal path cannot be built from a bare value.";
             }

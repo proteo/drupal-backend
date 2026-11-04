@@ -80,7 +80,7 @@ final readonly class ContentType
      */
     public function hasAlias(): bool
     {
-        return $this->entityType === 'node' || $this->entityType === 'taxonomy_term';
+        return $this->pathCapability() !== null;
     }
 
     /**
@@ -88,11 +88,15 @@ final readonly class ContentType
      */
     public function internalIdKey(): ?string
     {
-        return match ($this->entityType) {
-            'node' => 'nid',
-            'taxonomy_term' => 'tid',
-            default => null,
-        };
+        return $this->pathCapability()?->internalIdKey();
+    }
+
+    /**
+     * What the entity type can do with paths; null when it has no alias, internal id or system path.
+     */
+    public function pathCapability(): ?PathCapability
+    {
+        return PathCapability::tryFrom($this->entityType);
     }
 
     /**
