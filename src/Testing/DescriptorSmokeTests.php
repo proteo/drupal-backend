@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Route;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
-use Proteo\DrupalBackend\Content\EntityClassResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\DescriptorFactory;
@@ -48,7 +47,7 @@ trait DescriptorSmokeTests
     {
         $descriptor = (new DescriptorFactory)->make($this->descriptorConfig());
 
-        $this->assertSame([], (new DescriptorValidator(app(EntityClassResolver::class)))->problems($descriptor, app(SearchBackend::class)->capabilities()));
+        $this->assertSame([], app(DescriptorValidator::class)->problems($descriptor, app(SearchBackend::class)->capabilities()));
 
         // Unknown keys are ignored by the package, so they warn instead of failing the test.
         foreach (DescriptorSchema::unknownKeys($this->descriptorConfig()) as $problem) {

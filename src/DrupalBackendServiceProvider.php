@@ -54,9 +54,11 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         $this->mergeInfrastructureDefaults();
 
+        $this->app->singleton(DescriptorValidator::class, fn ($app) => new DescriptorValidator($app->make(EntityClassResolver::class)));
+
         $this->app->singleton(DescriptorLoader::class, fn ($app) => new DescriptorLoader(
             new DescriptorFactory,
-            new DescriptorValidator($app->make(EntityClassResolver::class)),
+            $app->make(DescriptorValidator::class),
             $app->make(LoggerInterface::class),
             $app->isProduction(),
         ));
@@ -79,6 +81,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
             $app->make(SearchBackend::class),
             $app->make(RelatedStrategy::class),
             $app->make(EntityClassResolver::class),
+            $app->make(DescriptorValidator::class),
             $app->tagged('drupal-backend.checks'),
             $app->tagged('drupal-backend.contract'),
         ));

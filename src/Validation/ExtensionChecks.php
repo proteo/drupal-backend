@@ -25,6 +25,7 @@ final class ExtensionChecks
         private readonly SearchBackend $search,
         private readonly RelatedStrategy $related,
         private readonly EntityClassResolver $classes,
+        private readonly DescriptorValidator $validator,
         private readonly iterable $checks = [],
         private readonly iterable $contributors = [],
     ) {}
@@ -39,7 +40,7 @@ final class ExtensionChecks
 
         $problems = array_map(
             fn (string $problem): CheckResult => new CheckResult(CheckStatus::Fail, 'extensions', 'Descriptor', 'fits the bound search backend', $problem, 'Declare the native path, or install a search backend that answers it.'),
-            (new DescriptorValidator($this->classes))->problems($this->descriptor, $capabilities),
+            $this->validator->problems($this->descriptor, $capabilities),
         );
 
         $entities = array_map(
