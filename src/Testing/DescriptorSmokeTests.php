@@ -109,12 +109,12 @@ trait DescriptorSmokeTests
      */
     private function fakeBoundEntities(ContentType $type, array $entity): array
     {
-        $parts = $type->splitPath((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'));
+        $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'));
         $bound = [];
 
         foreach ($type->pathStructure->wildcards() as $name) {
             $target = $this->drupalDescriptor()->contentType($name);
-            $bound[$name] = $this->fakeEntity($name, ['path' => '/'.implode('/', array_filter([$target->aliasPrefix, $parts['wildcards'][$name]]))]);
+            $bound[$name] = $this->fakeEntity($name, ['path' => $target->itemPath()->compose([], $parts['wildcards'][$name])]);
         }
 
         return $bound;

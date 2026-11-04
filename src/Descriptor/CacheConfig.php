@@ -42,13 +42,10 @@ final readonly class CacheConfig
      */
     public function problems(string $at = 'drupal.cache'): array
     {
-        $stores = (array) config('cache.stores', []);
-
         return array_values(array_filter([
             $this->fresh < 0 ? "$at.fresh: [$this->fresh] cannot be negative." : null,
             $this->stale < 0 ? "$at.stale: [$this->stale] cannot be negative." : null,
             $this->negative < 0 ? "$at.negative: [$this->negative] cannot be negative." : null,
-            $this->store !== null && ! array_key_exists($this->store, $stores) ? "$at.store: [$this->store] is not a store in config/cache.php." : null,
         ]));
     }
 }

@@ -22,13 +22,6 @@ class WildcardResolutionTest extends DescriptorTestCase
 
     private const string TOPIC = '0c9a6f0e-6f0c-4a52-9d2a-3a8fa4a1a001';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config(['drupal.cache.enabled' => false, 'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0]);
-    }
-
     private function fetcher(): ContentFetcher
     {
         $descriptor = $this->descriptor($this->fixture('blog'));

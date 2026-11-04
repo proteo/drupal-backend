@@ -111,7 +111,7 @@ class SuggestionFetcher
         }
 
         try {
-            $path = ItemPath::resolve($type, $item);
+            $path = ItemPath::for($type)->read($item);
         } catch (DrupalBadResponse $e) {
             Log::warning('Dropped a Drupal search suggestion without a usable path.', ['content_type' => $type->key, 'detail' => $e->context()]);
 

@@ -235,11 +235,10 @@ class ContractGenerator
         $names = $type->pathStructure->wildcards();
 
         if ($names !== []) {
-            $prefix = $type->aliasPrefix === '' ? '' : $type->aliasPrefix.'/';
-            $placeholders = implode('/', array_map(fn (string $name): string => "<$name>", $names));
+            $itemPath = $type->itemPath();
             $structure = $type->pathStructure->routeUri();
 
-            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `/<alias_prefix>/$placeholders/<alias>` (here `/$prefix$placeholders/<alias>`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.";
+            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `{$itemPath->template('<alias_prefix>')}` (here `{$itemPath->template($type->aliasPrefix)}`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.";
         }
 
         foreach ($this->descriptor->contentTypes as $binder) {

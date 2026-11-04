@@ -16,7 +16,7 @@ class SuggestionFetcherTest extends DescriptorTestCase
     {
         parent::setUp();
 
-        config(['drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0, 'app.url' => 'http://app.test']);
+        config(['app.url' => 'http://app.test']);
         url()->forceRootUrl('http://app.test');
     }
 

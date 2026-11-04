@@ -2,7 +2,7 @@
 
 namespace Proteo\DrupalBackend\Descriptor;
 
-use Proteo\DrupalBackend\Content\SystemPath;
+use Proteo\DrupalBackend\Content\ItemPath;
 
 /**
  * One Drupal (entity type, bundle) pair and how the frontend serves it.
@@ -203,37 +203,11 @@ final readonly class ContentType
     }
 
     /**
-     * Splits a stored Drupal path into the wildcard values and the alias: strips the alias prefix, takes the
-     * first N segments as wildcard values and the rest as the alias.
-     *
-     * @return array{wildcards: array<string, string>, alias: string}|null Null when the path does not fit the path structure.
+     * The rules of this type's item paths.
      */
-    public function splitPath(string $path): ?array
+    public function itemPath(): ItemPath
     {
-        $alias = ltrim($path, '/');
-        $names = $this->pathStructure->wildcards();
-
-        // A system path never carries the alias prefix.
-        if ($this->aliasPrefix !== '' && ! SystemPath::matches($alias)) {
-            if (! str_starts_with($alias, $this->aliasPrefix.'/')) {
-                return $names === [] ? ['wildcards' => [], 'alias' => $alias] : null;
-            }
-            $alias = substr($alias, strlen($this->aliasPrefix) + 1);
-        }
-
-        if ($names === []) {
-            return ['wildcards' => [], 'alias' => $alias];
-        }
-
-        // Wildcard types have no system-path variant.
-        $segments = explode('/', $alias);
-        if (SystemPath::matches($alias) || count($segments) <= count($names) || in_array('', $segments, true)) {
-            return null;
-        }
-
-        $values = array_combine($names, array_slice($segments, 0, count($names)));
-
-        return ['wildcards' => $values, 'alias' => implode('/', array_slice($segments, count($names)))];
+        return ItemPath::for($this);
     }
 
     /**
@@ -242,7 +216,7 @@ final readonly class ContentType
      */
     public function url(string $path): string
     {
-        $parts = $this->splitPath($path)
+        $parts = $this->itemPath()->split($path)
             ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$this->pathStructure->routeUri()}] of content type [{$this->key}].");
 
         return url($this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]));

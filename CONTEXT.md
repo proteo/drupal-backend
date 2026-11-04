@@ -15,7 +15,8 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 - **Decorator** / **Extra**: a per-type class computing extra values for a batch of entities / a value it adds, read with `extra()`; distinct from a Field.
 - **File**: a downloadable file behind a media or file entity (url, name, mime, size); distinct from an Image.
 - **Native collection**: a regular JSON:API collection for one content type, at `collection_path` under `jsonapi_path` (`{entity_type}/{bundle}` unless JSON:API Extras moved it). It matches partial words with `CONTAINS` but has no relevance and no total.
-- **Alias**: the Drupal path alias in the URL. It is the identity of a content item; other URL segments are not compared with the item's relations.
+- **Alias**: the `{alias}` slot of a path structure, the last part of an item path. It is the identity of a content item; other URL segments are not compared with the item's relations.
+- **Item path**: the full Drupal path of an item: the alias prefix, then the wildcard values, then the alias; or its system path when it has no alias. It is stored in the item's path attribute and is what Drupal resolves.
 - **System path**: Drupal's internal path for an entity (`/node/84`, `/taxonomy/term/5`). It stands in for the alias of an item that has none, when its content type opts in.
 - **Content generation**: one counter included in every cache key; bumping it invalidates all cached content (per Source, see ADR 0001).
 - **Fresh / stale window**: 5 min / 24 h by default (`drupal.cache.fresh` and `drupal.cache.stale`, shipped in the package's `config/drupal.php`). Inside the stale window a failed refresh keeps serving the stale copy.
@@ -37,10 +38,10 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Entity**: the immutable object a view receives for one content item. Fields are read by their frontend names (an unknown name is an error, never empty); every Entity also has an id, a type, a path, a URL and any Extra a Decorator added. A project may supply its own subclass per content type to add presentation helpers.
 - **Entity class**: the project's own subclass of Entity for one content type, holding presentation helpers over its fields. Found by name, never named in the descriptor. Distinct from a Decorator, which adds values Drupal does not store and is named in the descriptor; one type may have both.
 - **Entity class resolution**: how a content type gets its Entity class, from its entity type and bundle alone, by name. The project's `Content` namespace is searched for the entity type's namespace first (`Paragraph\Page`), then for the bundle's class directly (`Page`); with neither, the base Entity is used. Nothing in the descriptor names the class.
-- **Path structure**: how this site serves a content type: `/`-separated segments ending in `{alias}`. Literal segments belong to the public URL only; wildcard segments are also part of the Drupal alias. Defaults to `{key}/{alias}`.
+- **Path structure**: how this site serves a content type: `/`-separated segments ending in `{alias}`. Literal segments belong to the public URL only; wildcard segments are also part of the item path. Defaults to `{key}/{alias}`.
 - **Wildcard segment**: a `{name}` segment of a path structure other than `{alias}`; `name` is the key of another content type, and its value is the *slug* of that content's title/alias.
 - **Bound entity**: the entity a wildcard value resolves to, readable on the item's Entity and in its view under the wildcard name. Exists only on the item page.
-- **Alias prefix**: what is prepended to an alias before Drupal resolves it; may be empty. Independent of the path structure.
+- **Alias prefix**: what is prepended to the wildcard values and alias to form an item path; may be empty, and never carried by a system path. Independent of the path structure.
 
 ## Failure vocabulary
 

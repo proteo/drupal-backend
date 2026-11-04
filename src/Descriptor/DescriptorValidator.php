@@ -57,6 +57,11 @@ class DescriptorValidator
     {
         array_push($problems, ...$descriptor->http->problems('drupal'), ...$descriptor->cache->problems(), ...$descriptor->related->problems());
 
+        // The store must be one the application defines, which only the application knows.
+        if ($descriptor->cache->store !== null && ! array_key_exists($descriptor->cache->store, (array) config('cache.stores', []))) {
+            $problems[] = "drupal.cache.store: [{$descriptor->cache->store}] is not a store in config/cache.php.";
+        }
+
         if ($descriptor->webhook->tolerance < 1) {
             $problems[] = "cache_flush_webhook.tolerance: [{$descriptor->webhook->tolerance}] must be at least 1 second.";
         }

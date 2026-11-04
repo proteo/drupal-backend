@@ -4,7 +4,6 @@ namespace Proteo\DrupalBackend\Cache;
 
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
-use Proteo\DrupalBackend\Descriptor\HttpConfig;
 use Proteo\DrupalBackend\Descriptor\Source;
 
 /**
@@ -25,13 +24,13 @@ class DrupalManager
     {
         $name ??= $this->descriptor->defaultSource;
 
-        return $this->resolved[$name] ??= new CachedDrupal($this->client($this->descriptor->source($name)), $name, $this->descriptor->search->cacheSeconds);
+        return $this->resolved[$name] ??= new CachedDrupal($this->client($this->descriptor->source($name)), $name, $this->descriptor->search->cacheSeconds, $this->descriptor->cache);
     }
 
     public function client(Source $source): DrupalClient
     {
         // A Source's own overrides win over the shared settings.
-        $http = HttpConfig::from((array) config('drupal'))->with($source->overrides, "sources.$source->name");
+        $http = $this->descriptor->http->with($source->overrides, "sources.$source->name");
 
         return new DrupalClient(
             baseUrl: $source->baseUrl,

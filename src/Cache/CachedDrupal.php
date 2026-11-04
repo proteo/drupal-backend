@@ -27,8 +27,14 @@ final class CachedDrupal
     /**
      * @param  string  $source  Name of the Source this cache serves; each has its own generation.
      * @param  int  $searchWindow  Seconds a search result is served without refetching; 0 disables search caching.
+     * @param  CacheConfig  $cache  The descriptor's cache settings, fixed when it loads.
      */
-    public function __construct(private readonly DrupalClient $client, private readonly string $source = 'default', private readonly int $searchWindow = 60) {}
+    public function __construct(
+        private readonly DrupalClient $client,
+        private readonly string $source = 'default',
+        private readonly int $searchWindow = 60,
+        private readonly CacheConfig $cache = new CacheConfig,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $query
@@ -137,7 +143,7 @@ final class CachedDrupal
             });
         } catch (DrupalNotFound $e) {
             // Only definite misses are remembered; unavailable and bad responses propagate uncached.
-            $this->store()->put($negativeKey, true, $this->settings()->negative);
+            $this->store()->put($negativeKey, true, $this->cache->negative);
 
             throw $e;
         }
@@ -176,7 +182,7 @@ final class CachedDrupal
 
         return $this->store()->flexible(
             $this->key($parts),
-            [$this->settings()->fresh, $this->settings()->fresh + $this->settings()->stale],
+            [$this->cache->fresh, $this->cache->fresh + $this->cache->stale],
             $load,
         );
     }
@@ -194,18 +200,13 @@ final class CachedDrupal
         return 'drupal:'.$this->source.':'.$generation.':'.sha1(json_encode($parts, JSON_THROW_ON_ERROR));
     }
 
-    private function settings(): CacheConfig
-    {
-        return CacheConfig::from((array) config('drupal.cache', []));
-    }
-
     private function enabled(): bool
     {
-        return $this->settings()->enabled;
+        return $this->cache->enabled;
     }
 
     private function store(): Repository
     {
-        return Cache::store($this->settings()->store);
+        return Cache::store($this->cache->store);
     }
 }

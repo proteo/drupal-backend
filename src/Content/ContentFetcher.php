@@ -46,17 +46,9 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
         $drupal = $this->drupalFor($type);
 
-        // Drupal's own path is never under the alias prefix; wildcard values sit between the two.
-        $segments = [];
-        if ($type->aliasPrefix !== '' && ! SystemPath::matches($alias)) {
-            $segments[] = $type->aliasPrefix;
-        }
-        foreach ($type->pathStructure->wildcards() as $name) {
-            $segments[] = $wildcards[$name] ?? throw new InvalidArgument("Missing value for wildcard [$name] of content type [$contentType].");
-        }
-        $segments[] = ltrim($alias, '/');
+        $itemPath = $type->itemPath()->compose($wildcards, $alias);
 
-        $path = (new PathResolver($drupal))->resolve('/'.implode('/', $segments), $type->resourceType(), $type->bundle);
+        $path = (new PathResolver($drupal))->resolve($itemPath, $type->resourceType(), $type->bundle);
 
         $query = ($include = $type->include('item')) === '' ? [] : ['include' => $include];
         $response = $drupal->item($path->resource(), $path->uuid(), $query);

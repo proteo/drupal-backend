@@ -3,7 +3,6 @@
 namespace Proteo\DrupalBackend\Http;
 
 use Illuminate\Routing\Router;
-use Proteo\DrupalBackend\Content\SystemPath;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Role;
@@ -73,7 +72,7 @@ class ContentRoutes
                 $this->router->get($type->pathStructure->routeUri(), ContentItemController::class)
                     ->defaults('contentType', $type->key)
                     // Wildcard types have no system-path variant: no redirect, and an item without alias is a bad response.
-                    ->where('alias', $type->pathStructure->wildcards() === [] ? SystemPath::routePattern($type, $routes->aliasPattern) : $routes->aliasPattern)
+                    ->where('alias', $type->pathStructure->wildcards() === [] ? $type->itemPath()->routePattern($routes->aliasPattern) : $routes->aliasPattern)
                     ->name($type->key);
             }
         });

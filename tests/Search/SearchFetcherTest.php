@@ -22,13 +22,6 @@ class SearchFetcherTest extends DescriptorTestCase
 
     private ?Descriptor $descriptor = null;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config(['drupal.cache.enabled' => false, 'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0]);
-    }
-
     protected function drupalDescriptor(): Descriptor
     {
         return $this->descriptor ?? throw new \LogicException('Call fetcher() first.');

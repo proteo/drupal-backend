@@ -209,8 +209,8 @@ trait FakesDrupal
         if ($type->hasAlias()) {
             // An explicit null fakes an unaliased item; raw attributes still win.
             // Wildcard values sit between the alias prefix and the alias, so a generated path always fits the structure.
-            $wildcards = array_map(fn (string $name): string => (string) ($values[$name] ?? $name.'-'.$n), $type->pathStructure->wildcards());
-            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : '/'.implode('/', array_filter([$type->aliasPrefix, ...$wildcards, $slug], fn (string $segment): bool => $segment !== '')), false);
+            $wildcards = collect($type->pathStructure->wildcards())->mapWithKeys(fn (string $name): array => [$name => (string) ($values[$name] ?? $name.'-'.$n)])->all();
+            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug), false);
         }
 
         if ($internalId !== null) {

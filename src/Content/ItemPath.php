@@ -3,85 +3,89 @@
 namespace Proteo\DrupalBackend\Content;
 
 use Illuminate\Support\Arr;
+use InvalidArgumentException;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 
 /**
- * Reads an item's path from the attribute its content type declares in `fields.path`.
+ * The item path of one content type: the alias prefix, the wildcard values and the alias, or for an item
+ * without an alias its system path.
  *
- * The attribute holds a string alias, or core's `{alias, pid, langcode}` object
- * when no JSON:API Extras enhancer flattens it. An item without an alias gets
+ * Every rule about that shape lives here: reading the path from a resource, splitting a stored path into
+ * wildcard values and alias, composing one back from them, and the system-path variant that never carries
+ * the alias prefix. `split()` and `compose()` are exact inverses.
+ *
+ * A resource holds its path in the attribute the type declares in `fields.path`: a string alias, or core's
+ * `{alias, pid, langcode}` object when no JSON:API Extras enhancer flattens it. An item without an alias gets
  * its system path when the type declares where its internal id lives.
  */
-final class ItemPath
+final readonly class ItemPath
 {
+    private const string SYSTEM_PATTERN = '#^/?(?:node|taxonomy/term)/[1-9][0-9]*$#';
+
+    private function __construct(private ContentType $type) {}
+
+    public static function for(ContentType $type): self
+    {
+        return new self($type);
+    }
+
     /**
+     * Whether a path or URL segment is a system path; the leading slash is optional.
+     */
+    public static function isSystem(string $path): bool
+    {
+        return preg_match(self::SYSTEM_PATTERN, $path) === 1;
+    }
+
+    /**
+     * The item path of a resource: its alias, or its system path when it has none.
+     *
      * @param  array<string, mixed>  $resource
      *
-     * @throws DrupalBadResponse When the attribute is absent or malformed, or the item has no alias and no usable internal id.
+     * @throws DrupalBadResponse When the attribute is absent or malformed, the alias does not fit the path structure, or the item has no alias and no usable internal id.
      */
-    public static function resolve(ContentType $type, array $resource): string
+    public function read(array $resource): string
     {
-        $alias = self::alias($type, $resource);
+        $alias = $this->alias($resource);
 
         if ($alias !== null) {
-            self::assertFits($type, $alias, $resource);
+            $this->assertFits($alias, $resource);
 
             return $alias;
         }
 
-        if ($type->internalIdSource() === null || $type->pathStructure->wildcards() !== []) {
-            throw self::unaliased($type, $resource);
+        if ($this->type->internalIdSource() === null || $this->type->pathStructure->wildcards() !== []) {
+            throw $this->unaliased($resource);
         }
 
-        $id = self::internalId($type, $resource) ?? throw self::missing($resource, (string) $type->internalIdKey());
+        $id = $this->internalId($resource) ?? throw $this->missing($resource, (string) $this->type->internalIdKey());
 
-        return SystemPath::of($type, $id);
+        return $this->systemPath($id);
     }
 
     /**
-     * @param  array<string, mixed>  $resource
-     *
-     * @throws DrupalBadResponse When the path cannot be split into the type's wildcard values and alias.
-     */
-    private static function assertFits(ContentType $type, string $path, array $resource): void
-    {
-        if ($type->pathStructure->wildcards() === [] || $type->splitPath($path) !== null) {
-            return;
-        }
-
-        throw new DrupalBadResponse([
-            'reason' => 'path does not fit the path structure',
-            'content_type' => $type->key,
-            'resource' => $resource['type'] ?? null,
-            'path' => $path,
-            'path_structure' => $type->pathStructure->routeUri(),
-            'alias_prefix' => $type->aliasPrefix,
-        ]);
-    }
-
-    /**
-     * The item's alias, or null when it has none.
+     * The item's alias as stored, or null when it has none.
      *
      * @param  array<string, mixed>  $resource
      *
      * @throws DrupalBadResponse When the attribute is absent or malformed.
      */
-    public static function alias(ContentType $type, array $resource): ?string
+    public function alias(array $resource): ?string
     {
-        $attributes = self::attributes($resource);
-        $source = $type->pathSource;
+        $attributes = $this->attributes($resource);
+        $source = $this->type->pathSource;
 
         // Absent and present-but-null differ: a mistyped source must never pass for an unaliased item.
         if ($source === null || $source === '' || ! Arr::has($attributes, $source)) {
-            throw self::missing($resource);
+            throw $this->missing($resource);
         }
 
         $raw = data_get($attributes, $source);
         $alias = is_array($raw) && array_key_exists('alias', $raw) ? $raw['alias'] : $raw;
 
         if ($alias !== null && ! is_string($alias)) {
-            throw self::missing($resource);
+            throw $this->missing($resource);
         }
 
         return $alias === '' ? null : $alias;
@@ -92,15 +96,15 @@ final class ItemPath
      *
      * @param  array<string, mixed>  $resource
      */
-    public static function internalId(ContentType $type, array $resource): ?int
+    public function internalId(array $resource): ?int
     {
-        $source = $type->internalIdSource();
+        $source = $this->type->internalIdSource();
 
         if ($source === null) {
             return null;
         }
 
-        $id = data_get(self::attributes($resource), $source);
+        $id = data_get($this->attributes($resource), $source);
 
         if (is_string($id) && ctype_digit($id)) {
             $id = (int) $id;
@@ -110,10 +114,132 @@ final class ItemPath
     }
 
     /**
+     * Splits a stored path into the wildcard values and the alias: strips the alias prefix, takes the first N
+     * segments as wildcard values and the rest as the alias.
+     *
+     * @return array{wildcards: array<string, string>, alias: string}|null Null when the path does not fit the path structure.
+     */
+    public function split(string $path): ?array
+    {
+        $alias = ltrim($path, '/');
+        $names = $this->type->pathStructure->wildcards();
+        $prefix = $this->type->aliasPrefix;
+
+        // A system path never carries the alias prefix.
+        if ($prefix !== '' && ! self::isSystem($alias)) {
+            if (! str_starts_with($alias, $prefix.'/')) {
+                return $names === [] ? ['wildcards' => [], 'alias' => $alias] : null;
+            }
+            $alias = substr($alias, strlen($prefix) + 1);
+        }
+
+        if ($names === []) {
+            return ['wildcards' => [], 'alias' => $alias];
+        }
+
+        // Wildcard types have no system-path variant.
+        $segments = explode('/', $alias);
+        if (self::isSystem($alias) || count($segments) <= count($names) || in_array('', $segments, true)) {
+            return null;
+        }
+
+        $values = array_combine($names, array_slice($segments, 0, count($names)));
+
+        return ['wildcards' => $values, 'alias' => implode('/', array_slice($segments, count($names)))];
+    }
+
+    /**
+     * Whether a stored path fits the path structure.
+     */
+    public function fits(string $path): bool
+    {
+        return $this->split($path) !== null;
+    }
+
+    /**
+     * The item path for a wildcard value per wildcard and an alias: what Drupal resolves. The inverse of `split()`.
+     *
+     * @param  array<string, string>  $wildcards  Wildcard name to value; every wildcard of the path structure is required.
+     *
+     * @throws InvalidArgumentException When a wildcard value is missing.
+     */
+    public function compose(array $wildcards, string $alias): string
+    {
+        $segments = [];
+
+        // Drupal's own path is never under the alias prefix; wildcard values sit between the two.
+        if ($this->type->aliasPrefix !== '' && ! self::isSystem($alias)) {
+            $segments[] = $this->type->aliasPrefix;
+        }
+
+        foreach ($this->type->pathStructure->wildcards() as $name) {
+            $segments[] = $wildcards[$name] ?? throw new InvalidArgumentException("Missing value for wildcard [$name] of content type [{$this->type->key}].");
+        }
+
+        $segments[] = ltrim($alias, '/');
+
+        return '/'.implode('/', $segments);
+    }
+
+    /**
+     * The system path of an entity of the type, by its internal id.
+     */
+    public function systemPath(int $id): string
+    {
+        return ($this->type->entityType === 'taxonomy_term' ? '/taxonomy/term/' : '/node/').$id;
+    }
+
+    /**
+     * The `{alias}` route constraint: the configured alias pattern, plus the type's system path, which it
+     * never has to admit itself since the package links to system paths on its own.
+     */
+    public function routePattern(string $aliasPattern): string
+    {
+        return match ($this->type->internalIdKey()) {
+            'nid' => "(?:$aliasPattern)|node/[1-9][0-9]*",
+            'tid' => "(?:$aliasPattern)|taxonomy/term/[1-9][0-9]*",
+            default => $aliasPattern,
+        };
+    }
+
+    /**
+     * The shape of the path for documentation, e.g. `/prefix/<category>/<alias>`.
+     *
+     * @param  string  $prefix  What to show for the alias prefix; an empty one is left out.
+     */
+    public function template(string $prefix): string
+    {
+        $placeholders = array_map(fn (string $name): string => "<$name>", $this->type->pathStructure->wildcards());
+
+        return '/'.implode('/', array_filter([$prefix, ...$placeholders, '<alias>'], fn (string $segment): bool => $segment !== ''));
+    }
+
+    /**
+     * @param  array<string, mixed>  $resource
+     *
+     * @throws DrupalBadResponse When the path cannot be split into the type's wildcard values and alias.
+     */
+    private function assertFits(string $path, array $resource): void
+    {
+        if ($this->type->pathStructure->wildcards() === [] || $this->fits($path)) {
+            return;
+        }
+
+        throw new DrupalBadResponse([
+            'reason' => 'path does not fit the path structure',
+            'content_type' => $this->type->key,
+            'resource' => $resource['type'] ?? null,
+            'path' => $path,
+            'path_structure' => $this->type->pathStructure->routeUri(),
+            'alias_prefix' => $this->type->aliasPrefix,
+        ]);
+    }
+
+    /**
      * @param  array<string, mixed>  $resource
      * @return array<string, mixed>
      */
-    private static function attributes(array $resource): array
+    private function attributes(array $resource): array
     {
         return is_array($resource['attributes'] ?? null) ? $resource['attributes'] : [];
     }
@@ -121,7 +247,7 @@ final class ItemPath
     /**
      * @param  array<string, mixed>  $resource
      */
-    private static function missing(array $resource, string $field = 'path'): DrupalBadResponse
+    private function missing(array $resource, string $field = 'path'): DrupalBadResponse
     {
         return new DrupalBadResponse([
             'reason' => 'missing required field',
@@ -133,14 +259,14 @@ final class ItemPath
     /**
      * @param  array<string, mixed>  $resource
      */
-    private static function unaliased(ContentType $type, array $resource): DrupalBadResponse
+    private function unaliased(array $resource): DrupalBadResponse
     {
-        $key = $type->internalIdKey() ?? 'nid';
+        $key = $this->type->internalIdKey() ?? 'nid';
         $attribute = 'drupal_internal__'.$key;
 
         return new DrupalBadResponse([
             'reason' => 'unaliased item',
-            'content_type' => $type->key,
+            'content_type' => $this->type->key,
             'resource' => $resource['type'] ?? null,
             'id' => $resource['id'] ?? null,
             'hint' => "Give the item a path alias in Drupal, or declare fields.$key and expose $attribute to serve it at its system path.",

@@ -75,7 +75,7 @@ class ContentItemWildcardTest extends TestCase
 
         foreach ([['post', '/dune'], ['guide', '/other/php/dune-saga/part-1'], ['post', '/node/12']] as [$key, $path]) {
             try {
-                ItemPath::resolve($descriptor->contentType($key), ['type' => 'node--x', 'attributes' => ['path' => $path]]);
+                ItemPath::for($descriptor->contentType($key))->read(['type' => 'node--x', 'attributes' => ['path' => $path]]);
                 $this->fail("Path [$path] should not fit [$key].");
             } catch (DrupalBadResponse $e) {
                 $this->assertSame($path, $e->context()['path'] ?? null);

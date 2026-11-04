@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
 use Proteo\DrupalBackend\Content\ContentFetcher;
-use Proteo\DrupalBackend\Content\SystemPath;
+use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Http\SeoFactory;
 use Psr\SimpleCache\InvalidArgumentException;
@@ -38,7 +38,7 @@ class ContentItemController extends Controller
         $entity = $fetcher->item($contentType, $alias, $wildcards);
 
         // Requested by system path, but the item has since gained an alias: that is its canonical URL.
-        if ($wildcards === [] && SystemPath::matches($alias) && ! SystemPath::matches((string) $entity->path)) {
+        if ($wildcards === [] && ItemPath::isSystem($alias) && ! ItemPath::isSystem((string) $entity->path)) {
             return redirect($entity->url(), 301);
         }
 

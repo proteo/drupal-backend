@@ -100,7 +100,7 @@ class WildcardResolver
     {
         $target = $this->descriptor->contentType($name);
         $drupal = ($this->drupalFor)($target);
-        $alias = '/'.($target->aliasPrefix === '' ? '' : $target->aliasPrefix.'/').$value;
+        $alias = $target->itemPath()->compose([], $value);
 
         $path = (new PathResolver($drupal))->resolve($alias, $target->resourceType(), $target->bundle);
         $response = $drupal->item($path->resource(), $path->uuid(), ($include = $target->include('item')) === '' ? [] : ['include' => $include]);

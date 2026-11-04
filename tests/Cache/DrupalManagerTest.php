@@ -9,19 +9,9 @@ use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
 
 class DrupalManagerTest extends DescriptorTestCase
 {
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config([
-            'drupal.cache.enabled' => true, 'drupal.cache.fresh' => 300, 'drupal.cache.stale' => 86400,
-            'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0,
-        ]);
-    }
-
     private function manager(): DrupalManager
     {
-        return new DrupalManager($this->descriptor($this->fixture('conference')));
+        return new DrupalManager($this->descriptor(['cache' => ['enabled' => true]] + $this->fixture('conference')));
     }
 
     public function test_a_source_is_resolved_once_and_the_default_is_used_when_none_is_named(): void

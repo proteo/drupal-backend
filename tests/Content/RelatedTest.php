@@ -36,8 +36,6 @@ class RelatedTest extends DescriptorTestCase
     {
         parent::setUp();
 
-        config(['drupal.cache.enabled' => false, 'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0]);
-
         $this->descriptor = $this->descriptor($this->fixture('conference'));
         $this->mapper = new ContentMapper($this->descriptor, new EntityFactory($this->descriptor), 'https://app.test');
     }

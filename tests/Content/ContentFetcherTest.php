@@ -17,13 +17,6 @@ class ContentFetcherTest extends DescriptorTestCase
 {
     private const string UUID = 'e34b1bd7-3e4a-4fd4-95e3-1eb97741f0ce';
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config(['drupal.cache.enabled' => false, 'drupal.timeout' => 5, 'drupal.connect_timeout' => 2, 'drupal.retries' => 0, 'drupal.retry_delay_ms' => 0]);
-    }
-
     /**
      * @param  ?array<string, mixed>  $config
      */

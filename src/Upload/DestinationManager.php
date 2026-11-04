@@ -5,7 +5,6 @@ namespace Proteo\DrupalBackend\Upload;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Destination;
-use Proteo\DrupalBackend\Descriptor\HttpConfig;
 use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 
 /**
@@ -40,7 +39,7 @@ class DestinationManager
         $at = "destinations.$destination->name";
         $source = $destination->source !== null ? $this->descriptor->source($destination->source) : null;
 
-        $http = HttpConfig::from((array) config('drupal'))
+        $http = $this->descriptor->http
             ->with($source->overrides ?? [], "sources.$source?->name")
             ->with($destination->overrides, $at);
 

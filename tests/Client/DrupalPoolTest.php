@@ -9,6 +9,7 @@ use Proteo\DrupalBackend\Cache\CachedDrupal;
 use Proteo\DrupalBackend\Client\CollectionRequest;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\DrupalResponse;
+use Proteo\DrupalBackend\Descriptor\CacheConfig;
 use Proteo\DrupalBackend\Exceptions\DrupalBadResponse;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Exceptions\DrupalUnavailable;
@@ -17,13 +18,6 @@ use Proteo\DrupalBackend\Tests\TestCase;
 class DrupalPoolTest extends TestCase
 {
     private const INDEX = 'index/default';
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        config(['drupal.cache.enabled' => false]);
-    }
 
     private function client(int $retries = 2): DrupalClient
     {
@@ -171,7 +165,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_serves_a_repeat_from_cache_within_the_window(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::response($this->document([['id' => 'a']], 9))]);
         $cached = new CachedDrupal($this->client());
 
@@ -186,7 +179,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_requests_only_the_cache_misses(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(fn (Request $request) => Http::response($this->document([], $request['filter']['bundle'] === 'a' ? 1 : 2)));
         $cached = new CachedDrupal($this->client());
         $cached->search([$this->requestFor('a')]);
@@ -199,7 +191,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_entries_expire_after_the_fresh_window(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::response($this->document([], 1))]);
         $cached = new CachedDrupal($this->client());
 
@@ -212,7 +203,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_flush_clears_search_entries(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::response($this->document([], 1))]);
         $cached = new CachedDrupal($this->client());
 
@@ -225,7 +215,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_is_not_cached_when_the_window_is_zero(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::response($this->document([], 1))]);
         $cached = new CachedDrupal($this->client(), searchWindow: 0);
 
@@ -237,9 +226,8 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_is_not_cached_when_caching_is_disabled(): void
     {
-        config(['drupal.cache.enabled' => false]);
         Http::fake(['*' => Http::response($this->document([], 1))]);
-        $cached = new CachedDrupal($this->client());
+        $cached = new CachedDrupal($this->client(), cache: new CacheConfig(enabled: false));
 
         $cached->search([$this->requestFor('talk')]);
         $cached->search([$this->requestFor('talk')]);
@@ -249,7 +237,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_errors_are_never_cached(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::sequence()->push('', 400)->push($this->document([], 3))]);
         $cached = new CachedDrupal($this->client());
 
@@ -265,7 +252,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_search_keys_differ_by_query_limit_and_offset(): void
     {
-        config(['drupal.cache.enabled' => true]);
         Http::fake(['*' => Http::response($this->document([], 1))]);
         $cached = new CachedDrupal($this->client());
 
@@ -281,7 +267,6 @@ class DrupalPoolTest extends TestCase
 
     public function test_existing_collection_cache_is_unaffected_by_the_search_window(): void
     {
-        config(['drupal.cache.enabled' => true, 'drupal.cache.search' => 0, 'drupal.cache.fresh' => 300]);
         Http::fake(['*' => Http::response($this->document([['id' => 'a']]))]);
         $cached = new CachedDrupal($this->client());
 

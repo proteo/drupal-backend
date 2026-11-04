@@ -78,6 +78,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
             $app->make(DrupalManager::class),
             $app->tagged('drupal-backend.checks'),
             $app,
+            (array) $app['config']->get('drupal'),
         ));
         $this->app->bind(ContractGenerator::class, fn ($app) => new ContractGenerator($app->make(Descriptor::class), $app->tagged('drupal-backend.contract')));
 

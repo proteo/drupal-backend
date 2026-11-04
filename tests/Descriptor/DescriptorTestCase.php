@@ -19,11 +19,16 @@ abstract class DescriptorTestCase extends TestCase
     }
 
     /**
+     * A descriptor whose settings suit tests: no caching, short timeouts and no retries. A config that
+     * declares any of them keeps its own.
+     *
      * @param  array<string, mixed>  $config
      */
     protected function descriptor(array $config): Descriptor
     {
-        return (new DescriptorFactory)->make($config);
+        $quiet = ['cache' => ['enabled' => false], 'timeout' => 5, 'connect_timeout' => 2, 'retries' => 0, 'retry_delay_ms' => 0];
+
+        return (new DescriptorFactory)->make(array_replace_recursive($quiet, $config));
     }
 
     /**

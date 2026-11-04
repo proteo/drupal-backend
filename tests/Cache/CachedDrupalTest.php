@@ -6,6 +6,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\CachedDrupal;
 use Proteo\DrupalBackend\Client\DrupalClient;
+use Proteo\DrupalBackend\Descriptor\CacheConfig;
 use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 use Proteo\DrupalBackend\Exceptions\DrupalUnavailable;
 use Proteo\DrupalBackend\Tests\TestCase;
@@ -14,16 +15,9 @@ class CachedDrupalTest extends TestCase
 {
     private const string UUID = 'e34b1bd7-3e4a-4fd4-95e3-1eb97741f0ce';
 
-    protected function setUp(): void
+    private function cached(CacheConfig $cache = new CacheConfig): CachedDrupal
     {
-        parent::setUp();
-
-        config(['drupal.cache.enabled' => true, 'drupal.cache.fresh' => 300, 'drupal.cache.stale' => 86400, 'drupal.cache.negative' => 60]);
-    }
-
-    private function cached(): CachedDrupal
-    {
-        return new CachedDrupal(new DrupalClient('https://drupal.test', '/jsonapi', retries: 0, retryDelayMs: 0));
+        return new CachedDrupal(new DrupalClient('https://drupal.test', '/jsonapi', retries: 0, retryDelayMs: 0), cache: $cache);
     }
 
     /**
@@ -81,9 +75,8 @@ class CachedDrupalTest extends TestCase
 
     public function test_nothing_is_cached_when_caching_is_disabled(): void
     {
-        config(['drupal.cache.enabled' => false]);
         Http::fake(['*' => Http::response(['data' => []])]);
-        $cached = $this->cached();
+        $cached = $this->cached(new CacheConfig(enabled: false));
 
         $cached->collection('node/talk', [], 15);
         $cached->collection('node/talk', [], 15);
@@ -107,9 +100,8 @@ class CachedDrupalTest extends TestCase
 
     public function test_fresh_entries_expire_into_a_refetch_after_the_stale_window(): void
     {
-        config(['drupal.cache.fresh' => 60, 'drupal.cache.stale' => 60]);
         Http::fake(['*' => Http::response(['data' => []])]);
-        $cached = $this->cached();
+        $cached = $this->cached(new CacheConfig(fresh: 60, stale: 60));
 
         $cached->collection('node/talk', [], 15);
         $this->travel(121)->seconds();
@@ -150,7 +142,6 @@ class CachedDrupalTest extends TestCase
 
     public function test_a_missing_alias_is_retried_after_the_negative_window(): void
     {
-        config(['drupal.cache.negative' => 60]);
         Http::fake(['*' => Http::sequence()->push('', 404)->push($this->translation())]);
         $cached = $this->cached();
 

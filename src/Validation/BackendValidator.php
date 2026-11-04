@@ -10,9 +10,7 @@ use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityClassResolver;
-use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Content\Related\RelatedStrategy;
-use Proteo\DrupalBackend\Content\SystemPath;
 use Proteo\DrupalBackend\Content\WildcardResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -36,12 +34,14 @@ class BackendValidator
 {
     /**
      * @param  iterable<BackendCheck>  $checks  Services tagged `drupal-backend.checks`.
+     * @param  array<string, mixed>  $config  The raw `drupal` config, which the unknown-key check reads as declared.
      */
     public function __construct(
         private readonly Descriptor $descriptor,
         private readonly DrupalManager $drupal,
         private readonly iterable $checks = [],
         private readonly ?Container $container = null,
+        private readonly array $config = [],
     ) {}
 
     /**
@@ -256,7 +256,7 @@ class BackendValidator
                 $problem,
                 'Fix the spelling or remove the key; the package ignores it.',
             ),
-            DescriptorSchema::unknownKeys((array) config('drupal')),
+            DescriptorSchema::unknownKeys($this->config),
         );
     }
 
@@ -368,12 +368,13 @@ class BackendValidator
         $contract = "contract section \"Content type `$type->key`\"";
         $expected = "attribute `$type->pathSource`";
         $internalIdSource = $type->internalIdSource();
-        $internalId = ItemPath::internalId($type, $item);
+        $itemPath = $type->itemPath();
+        $internalId = $itemPath->internalId($item);
         $results = [];
 
         try {
-            $alias = ItemPath::alias($type, $item);
-            $path = $alias ?? ($internalId === null ? null : SystemPath::of($type, $internalId));
+            $alias = $itemPath->alias($item);
+            $path = $alias ?? ($internalId === null ? null : $itemPath->systemPath($internalId));
 
             if ($path !== null) {
                 $samples[$type->key] = $path;
@@ -415,12 +416,12 @@ class BackendValidator
         $expected = "alias `{$type->pathStructure->routeUri()}` with an alias prefix of `$type->aliasPrefix`";
 
         try {
-            $path = ItemPath::alias($type, $item);
+            $path = $type->itemPath()->alias($item);
         } catch (DrupalBadResponse) {
             return [];
         }
 
-        $parts = $path === null ? null : $type->splitPath($path);
+        $parts = $path === null ? null : $type->itemPath()->split($path);
 
         if ($parts === null) {
             return [new CheckResult(CheckStatus::Fail, $type->key, 'Path structure', $expected, $path === null ? 'no alias' : "`$path` does not fit", "Give items an alias of the form `/<alias_prefix>/<wildcards>/<alias>`; $contract.")];
@@ -436,7 +437,7 @@ class BackendValidator
         foreach ($names as $name) {
             $target = $this->descriptor->contentType($name);
             $value = $parts['wildcards'][$name];
-            $wanted = "a `{$target->resourceType()}` resource at `/".($target->aliasPrefix === '' ? '' : $target->aliasPrefix.'/')."$value`";
+            $wanted = "a `{$target->resourceType()}` resource at `{$target->itemPath()->compose([], $value)}`";
 
             try {
                 $via = $resolver->resolveOne($type, $name, $value, $document)['via'];
