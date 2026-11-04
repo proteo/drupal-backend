@@ -28,6 +28,7 @@ return [
                 'title' => ['source' => 'title', 'required' => true],
                 'published' => ['source' => 'created', 'type' => 'date'],
                 'body' => ['source' => 'body', 'type' => 'html'],
+                'sticky' => ['source' => 'sticky', 'type' => 'boolean'],
             ],
             'relations' => [
                 'writers' => ['to' => 'writer', 'via' => 'uid_writer', 'many' => true],
