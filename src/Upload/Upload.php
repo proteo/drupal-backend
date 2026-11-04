@@ -77,7 +77,7 @@ abstract class Upload
     {
         $resource = $this->resource();
         $path = $resource->resolvedPath(static::class);
-        $client = $this->destinations->client($this->destination());
+        $client = $this->destinations->client($this->destination(), static::class);
         $fields = $this->fields();
         $builder = new PayloadBuilder;
 

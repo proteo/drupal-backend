@@ -4,7 +4,7 @@ namespace Proteo\DrupalBackend\Testing\Uploads;
 
 use Proteo\DrupalBackend\Exceptions\Rejected;
 use Proteo\DrupalBackend\Upload\Created;
-use Proteo\DrupalBackend\Upload\DestinationClient;
+use Proteo\DrupalBackend\Upload\DestinationWriter;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\Mime\MimeTypes;
 
@@ -13,7 +13,7 @@ use Symfony\Component\Mime\MimeTypes;
  *
  * @internal
  */
-final class FakeDestinationClient extends DestinationClient
+final class FakeDestinationClient implements DestinationWriter
 {
     /** @var list<SentUpload> */
     private array $sent = [];
@@ -36,8 +36,6 @@ final class FakeDestinationClient extends DestinationClient
 
     /** @var list<array{upload: ?string, field: string, messages: array<string, list<string>>}> */
     private array $fileFailures = [];
-
-    public function __construct() {}
 
     public function using(string $destination, string $upload, string $baseUrl): void
     {

@@ -110,25 +110,9 @@ final readonly class DrupalClient
      */
     public function resolvePath(string $alias): ResolvedPath
     {
-        $url = $this->baseUrl.'/router/translate-path?path='.str_replace('%2F', '/', rawurlencode($alias));
-        $payload = $this->get($url);
+        $url = DecoupledRouter::translateUrl($this->baseUrl, $alias);
 
-        $individual = $payload['jsonapi']['individual'] ?? null;
-        if (! is_string($individual) || $individual === '') {
-            throw new DrupalNotFound(['url' => $url, 'reason' => 'no resource for path']);
-        }
-
-        // The link is absolute; only its path under the JSON:API root matters.
-        $path = (string) parse_url($individual, PHP_URL_PATH);
-        $prefix = $this->jsonapiPath.'/';
-        $resourceName = $payload['jsonapi']['resourceName'] ?? null;
-        $bundle = $payload['entity']['bundle'] ?? null;
-
-        if (! str_starts_with($path, $prefix) || ! is_string($resourceName) || ! is_string($bundle)) {
-            throw new DrupalBadResponse(['url' => $url, 'reason' => 'unexpected path translation']);
-        }
-
-        return new ResolvedPath(substr($path, strlen($prefix)), $resourceName, $bundle);
+        return DecoupledRouter::parse($this->get($url), $url, $this->jsonapiPath);
     }
 
     /**

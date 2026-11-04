@@ -6,6 +6,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use Proteo\DrupalBackend\Client\DecoupledRouter;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityDecorator;
 use Proteo\DrupalBackend\Descriptor\ContentType;
@@ -64,13 +65,13 @@ trait FakesDrupal
         Http::fake(function (Request $request) use ($entities) {
             $url = urldecode($request->url());
 
-            if (str_contains($url, 'translate-path')) {
-                parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+            if (DecoupledRouter::isTranslation($request->url())) {
+                $alias = DecoupledRouter::aliasIn($request->url());
 
                 foreach ($entities as [$resource]) {
                     $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $resource['type']);
 
-                    if ($type !== null && $type->hasAlias() && data_get($resource['attributes'], $type->pathSource ?? 'path') === ($query['path'] ?? null)) {
+                    if ($type !== null && $type->hasAlias() && data_get($resource['attributes'], $type->pathSource ?? 'path') === $alias) {
                         return Http::response($this->fakeAlias($type->key, $resource['id']));
                     }
                 }
@@ -141,16 +142,8 @@ trait FakesDrupal
     protected function fakeAlias(string $contentType, string $uuid): array
     {
         $type = $this->drupalDescriptor()->contentType($contentType);
-        $source = $this->drupalDescriptor()->source($type->source);
 
-        return [
-            'resolved' => $source->baseUrl.'/'.$type->key,
-            'entity' => ['type' => $type->entityType, 'bundle' => $type->bundle, 'id' => $uuid],
-            'jsonapi' => [
-                'individual' => $source->baseUrl.$source->jsonapiPath.'/'.$type->collectionPath.'/'.$uuid,
-                'resourceName' => $type->resourceType(),
-            ],
-        ];
+        return DecoupledRouter::answer($type, $this->drupalDescriptor()->source($type->source), $uuid);
     }
 
     /**

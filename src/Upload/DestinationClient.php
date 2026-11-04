@@ -27,7 +27,7 @@ use Psr\Http\Message\StreamInterface;
  *
  * @internal
  */
-class DestinationClient
+class DestinationClient implements DestinationWriter
 {
     /** Extra attempts for a file POST after a connection error, timeout or 5xx. */
     public const int FILE_RETRIES = 2;

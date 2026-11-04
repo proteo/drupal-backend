@@ -22,9 +22,11 @@ class DestinationManager
     public function __construct(private readonly Descriptor $descriptor) {}
 
     /**
+     * @param  string  $upload  The Upload class asking, which a test recorder uses to scope its failures; unused here.
+     *
      * @throws InvalidDescriptor When a value the destination needs is blank.
      */
-    public function client(string $name): DestinationClient
+    public function client(string $name, string $upload = ''): DestinationWriter
     {
         return $this->resolved[$name] ??= $this->make($this->descriptor->destination($name));
     }
