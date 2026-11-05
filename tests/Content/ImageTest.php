@@ -25,4 +25,28 @@ class ImageTest extends TestCase
         $this->assertFalse($image->hasStyle(null));
         $this->assertFalse($image->hasStyle(''));
     }
+
+    public function test_dimensions_for_match_the_file_url_for_returns(): void
+    {
+        $image = new Image(
+            'https://d.test/o.jpg',
+            width: 886,
+            height: 1280,
+            styles: ['medium' => 'https://d.test/m.jpg', 'plain' => 'https://d.test/p.jpg'],
+            styleDimensions: ['medium' => ['width' => 332, 'height' => 480]],
+        );
+
+        $this->assertSame(['width' => 332, 'height' => 480], $image->dimensionsFor('medium'));
+        // An offered style whose size is unknown must not borrow the original's.
+        $this->assertNull($image->dimensionsFor('plain'));
+        // No size, or a style Drupal does not offer: urlFor() serves the original.
+        $this->assertSame(['width' => 886, 'height' => 1280], $image->dimensionsFor());
+        $this->assertSame(['width' => 886, 'height' => 1280], $image->dimensionsFor('large'));
+    }
+
+    public function test_dimensions_for_are_null_when_the_original_size_is_unknown(): void
+    {
+        $this->assertNull((new Image('https://d.test/o.jpg'))->dimensionsFor());
+        $this->assertNull((new Image('https://d.test/o.jpg', width: 10))->dimensionsFor());
+    }
 }

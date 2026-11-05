@@ -302,9 +302,21 @@ class ContentMapper
             return null;
         }
 
-        $styles = is_array($fileAttributes['image_style_uri'] ?? null)
-            ? array_filter($fileAttributes['image_style_uri'], fn (mixed $url): bool => is_string($url) && $url !== '')
-            : [];
+        $styles = [];
+        $styleDimensions = [];
+        foreach (is_array($fileAttributes['image_style_uri'] ?? null) ? $fileAttributes['image_style_uri'] : [] as $name => $style) {
+            // With the dimensions module an entry is {width, height, url}; without it, the URL itself.
+            $url = is_array($style) ? ($style['url'] ?? null) : $style;
+
+            if (is_string($url) && $url !== '') {
+                $styles[$name] = $url;
+
+                $dimensions = is_array($style) ? $this->styleDimensions($style) : null;
+                if ($dimensions !== null) {
+                    $styleDimensions[$name] = $dimensions;
+                }
+            }
+        }
 
         return new Image(
             src: $source->baseUrl.$uri,
@@ -313,7 +325,25 @@ class ContentMapper
             height: isset($meta['height']) ? (int) $meta['height'] : null,
             caption: is_string($caption) && $caption !== '' ? $this->text($caption, $source) : null,
             styles: $styles,
+            styleDimensions: $styleDimensions,
         );
+    }
+
+    /**
+     * The size of a derivative when the backend reports both sides as positive
+     * whole numbers; anything less is treated as unknown, never as an error.
+     *
+     * @param  array<array-key, mixed>  $style
+     * @return array{width: int, height: int}|null
+     */
+    private function styleDimensions(array $style): ?array
+    {
+        $width = filter_var($style['width'] ?? null, FILTER_VALIDATE_INT);
+        $height = filter_var($style['height'] ?? null, FILTER_VALIDATE_INT);
+
+        return is_int($width) && is_int($height) && $width > 0 && $height > 0
+            ? ['width' => $width, 'height' => $height]
+            : null;
     }
 
     /**

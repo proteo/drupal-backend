@@ -204,6 +204,21 @@ class FakesDrupalTest extends DescriptorTestCase
         $this->assertSame('https://www.a.test/b', $talk->slide_resources[0]->href);
     }
 
+    public function test_a_fake_image_style_is_a_url_or_the_dimensions_modules_object(): void
+    {
+        $mapper = $this->use('conference');
+        $entity = $this->fakeEntity('talk', [], ['cover' => ['styles' => [
+            'medium' => ['url' => 'https://drupal.test/m.jpg', 'width' => 332, 'height' => 480],
+            'large' => 'https://drupal.test/l.jpg',
+        ]]]);
+
+        $cover = $mapper->map('talk', $entity[0], new JsonApiDocument($this->fakeItem($entity)))->cover;
+
+        $this->assertSame(['width' => 332, 'height' => 480], $cover->dimensionsFor('medium'));
+        $this->assertSame('https://drupal.test/l.jpg', $cover->urlFor('large'));
+        $this->assertNull($cover->dimensionsFor('large'));
+    }
+
     public function test_a_single_relation_is_one_resource_and_can_be_left_out(): void
     {
         $mapper = $this->use('article');

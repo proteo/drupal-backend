@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- `Image::dimensionsFor($size)` returns the width and height of the file `urlFor($size)` serves: the style's when the Drupal backend reports them (`image_style_uri` entries shaped `{width, height, url}` by the dimensions module), otherwise the original's, or `null` when unknown. A style whose size is not reported returns `null`, never the original's. `Image` gains a `styleDimensions` constructor argument, defaulting to `[]`, so existing code behaves as before. `FakesDrupal` accepts either style shape.
+
+### Fixed
+
+- Image styles are no longer dropped when Drupal reports them as `{width, height, url}` objects instead of URL strings.
+
 ### Changed
 
 - Which entity types have a path alias, an internal id (`nid` / `tid`) and a system path is decided in one place, the `PathCapability` enum, instead of being spelled in the content type, the factory, the validator and `ItemPath`. Config and messages are unchanged.

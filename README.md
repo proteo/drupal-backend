@@ -44,7 +44,7 @@ A content type's Entity class is found by name from its entity type and bundle (
 ## Main features
 
 - **Descriptor-driven content model.** Describe Drupal sources, content types, fields, relations, filters and sorts in a single config file. Views and components only see frontend field names, never Drupal paths. Raw values (such as `env()` calls) are accepted; the package trims, casts and applies defaults itself.
-- **JSON:API client.** Talks to one or more Drupal backends ("sources"), resolves path aliases, and maps responses to immutable entities. Includes images, files and media chains.
+- **JSON:API client.** Talks to one or more Drupal backends ("sources"), resolves path aliases, and maps responses to immutable entities. Includes images, files and media chains; when the backend exposes the dimensions of image styles, `Image::dimensionsFor($size)` returns them.
 - **Item pages and listings.** Ready-made routes and Blade views for index, listing, item and static pages, with Livewire-powered listings.
 - **Advanced search.** Tabbed, paginated search per searchable content type, with suggestions, highlighting, filters (equals, year range, boolean) and sorts. The search backend is swappable and declares its capabilities; the default answers from native JSON:API collections.
 - **Related content.** A `<x-drupal::related>` component and related-content strategies that find entities sharing criteria with a source entity, with an optional slot to customise rendering.

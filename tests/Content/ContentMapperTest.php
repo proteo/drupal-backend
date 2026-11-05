@@ -169,6 +169,91 @@ class ContentMapperTest extends DescriptorTestCase
     }
 
     /**
+     * @param  array<string, mixed>  $styles
+     */
+    private function coverWithStyles(array $styles): ?Image
+    {
+        $talk = $this->talk([], ['cover' => ['data' => ['type' => 'media--image', 'id' => 'm1']]]);
+        $document = $this->document($talk, [
+            ['type' => 'media--image', 'id' => 'm1', 'relationships' => ['field_media_image' => ['data' => ['type' => 'file--file', 'id' => 'f1', 'meta' => ['alt' => 'Alt', 'width' => 886, 'height' => 1280]]]]],
+            ['type' => 'file--file', 'id' => 'f1', 'attributes' => ['uri' => '/sites/default/files/c.jpg', 'image_style_uri' => $styles]],
+        ]);
+
+        return $this->mapper()->map('talk', $talk, $document)->cover;
+    }
+
+    public function test_object_shaped_image_styles_keep_their_urls(): void
+    {
+        $cover = $this->coverWithStyles([
+            'medium' => ['width' => 332, 'height' => 480, 'url' => 'https://drupal.test/m.jpg'],
+            'legacy' => 'https://drupal.test/l.jpg',
+        ]);
+
+        $this->assertSame('https://drupal.test/m.jpg', $cover->urlFor('medium'));
+        $this->assertSame('https://drupal.test/l.jpg', $cover->urlFor('legacy'));
+    }
+
+    public function test_object_shaped_image_styles_carry_their_dimensions(): void
+    {
+        $cover = $this->coverWithStyles([
+            'medium' => ['width' => 332, 'height' => 480, 'url' => 'https://drupal.test/m.jpg'],
+            'legacy' => 'https://drupal.test/l.jpg',
+        ]);
+
+        $this->assertSame(['width' => 332, 'height' => 480], $cover->dimensionsFor('medium'));
+        $this->assertNull($cover->dimensionsFor('legacy'));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function unusableStyleDimensions(): array
+    {
+        $url = 'https://drupal.test/m.jpg';
+
+        return [
+            'no height' => [['width' => 332, 'url' => $url]],
+            'no dimensions' => [['url' => $url]],
+            'zero width' => [['width' => 0, 'height' => 480, 'url' => $url]],
+            'negative height' => [['width' => 332, 'height' => -1, 'url' => $url]],
+            'non numeric' => [['width' => 'wide', 'height' => 480, 'url' => $url]],
+            'null' => [['width' => null, 'height' => null, 'url' => $url]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $style
+     */
+    #[DataProvider('unusableStyleDimensions')]
+    public function test_a_style_with_unusable_dimensions_keeps_its_url_only(array $style): void
+    {
+        $cover = $this->coverWithStyles(['medium' => $style]);
+
+        $this->assertSame('https://drupal.test/m.jpg', $cover->urlFor('medium'));
+        $this->assertNull($cover->dimensionsFor('medium'));
+    }
+
+    public function test_numeric_string_dimensions_are_accepted(): void
+    {
+        $cover = $this->coverWithStyles(['medium' => ['width' => '332', 'height' => '480', 'url' => 'https://drupal.test/m.jpg']]);
+
+        $this->assertSame(['width' => 332, 'height' => 480], $cover->dimensionsFor('medium'));
+    }
+
+    public function test_styles_without_a_usable_url_are_dropped(): void
+    {
+        $cover = $this->coverWithStyles([
+            'no_url' => ['width' => 332, 'height' => 480],
+            'empty_url' => ['width' => 332, 'height' => 480, 'url' => ''],
+            'bad_url' => ['width' => 332, 'height' => 480, 'url' => 5],
+            'junk' => 12,
+        ]);
+
+        $this->assertSame([], $cover->styles);
+        $this->assertSame([], $cover->styleDimensions);
+    }
+
+    /**
      * @return array<string, array{mixed}>
      */
     public static function aliasShapes(): array

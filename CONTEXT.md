@@ -13,6 +13,7 @@ Vocabulary of `proteo/drupal-backend`, a Laravel package for consuming a Drupal 
 - **Related request** / **Criterion**: what to relate to an entity (source, criteria in priority order, types, limit, order) / one relation the source and a candidate can share.
 - **Condition**: a rule a type's entities must satisfy to appear in lists, search and suggestions; it does not hide the item page.
 - **Decorator** / **Extra**: a per-type class computing extra values for a batch of entities / a value it adds, read with `extra()`; distinct from a Field.
+- **Image**: an image behind a media entity: original url, alt text, caption, the original's size, and its derivative URLs by style name. Derivative sizes are known only when the backend reports them; `dimensionsFor()` answers for the file `urlFor()` would serve. Distinct from a File.
 - **File**: a downloadable file behind a media or file entity (url, name, mime, size); distinct from an Image.
 - **Native collection**: a regular JSON:API collection for one content type, at `collection_path` under `jsonapi_path` (`{entity_type}/{bundle}` unless JSON:API Extras moved it). It matches partial words with `CONTAINS` but has no relevance and no total.
 - **Alias**: the `{alias}` slot of a path structure, the last part of an item path. It is the identity of a content item; other URL segments are not compared with the item's relations.
