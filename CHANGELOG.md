@@ -6,6 +6,7 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Added
 
+- An `object` field type: Drupal sends an associative array (or a list) and the entity returns it as a plain PHP array, nested as sent and untouched. A value that is not a non-empty array maps to `null`, and a `required` one fails like any empty required field. It cannot fill a `seo` slot. The contract describes it as `object (associative array)`, `FakesDrupal` samples `['key' => 'value']`, and the scaffolder writes no helper for it.
 - `Image::dimensionsFor($size)` returns the width and height of the file `urlFor($size)` serves: the style's when the Drupal backend reports them (`image_style_uri` entries shaped `{width, height, url}` by the dimensions module), otherwise the original's, or `null` when unknown. A style whose size is not reported returns `null`, never the original's. `Image` gains a `styleDimensions` constructor argument, defaulting to `[]`, so existing code behaves as before. `FakesDrupal` accepts either style shape.
 
 ### Fixed

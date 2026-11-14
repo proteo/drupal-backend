@@ -29,6 +29,7 @@ return [
                 'published' => ['source' => 'created', 'type' => 'date'],
                 'body' => ['source' => 'body', 'type' => 'html'],
                 'sticky' => ['source' => 'sticky', 'type' => 'boolean'],
+                'layout' => ['source' => 'layout', 'type' => 'object'],
             ],
             'relations' => [
                 'writers' => ['to' => 'writer', 'via' => 'uid_writer', 'many' => true],

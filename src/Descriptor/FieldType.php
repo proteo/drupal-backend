@@ -10,4 +10,5 @@ enum FieldType: string
     case Excerpt = 'excerpt';
     case Integer = 'integer';
     case Boolean = 'boolean';
+    case Object = 'object';
 }

@@ -210,6 +210,7 @@ class ContentMapper
             FieldType::Excerpt => is_string($value) && $value !== '' ? PlainText::excerpt($value, $field->length ?? 200) : null,
             FieldType::Integer => is_numeric($value) ? (int) $value : null,
             FieldType::Boolean => is_bool($value) ? $value : null,
+            FieldType::Object => is_array($value) && $value !== [] ? $value : null,
             FieldType::String, FieldType::Date => is_string($value) && $value !== '' ? $value : null,
         };
     }

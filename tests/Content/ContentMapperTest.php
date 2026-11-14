@@ -40,6 +40,47 @@ class ContentMapperTest extends DescriptorTestCase
         ];
     }
 
+    public function test_an_object_field_is_the_array_drupal_sent(): void
+    {
+        $mapper = $this->mapper($this->fixture('article'));
+        $layout = ['columns' => 2, 'blocks' => [['kind' => 'hero'], ['kind' => 'text']]];
+
+        $article = $mapper->map('article', ...$this->article($layout));
+
+        $this->assertSame($layout, $article->get('layout'));
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function notAnObject(): array
+    {
+        return ['string' => ['text'], 'number' => [3], 'empty' => [[]], 'missing' => [null]];
+    }
+
+    #[DataProvider('notAnObject')]
+    public function test_an_object_field_without_an_array_maps_to_null(mixed $value): void
+    {
+        $article = $this->mapper($this->fixture('article'))->map('article', ...$this->article($value));
+
+        $this->assertNull($article->get('layout'));
+    }
+
+    /**
+     * @return array{array<string, mixed>, JsonApiDocument}
+     */
+    private function article(mixed $layout): array
+    {
+        $resource = [
+            'type' => 'node--article',
+            'id' => 'a1',
+            'attributes' => ['title' => 'An article', 'path' => '/articles/an-article', 'layout' => $layout],
+            'relationships' => [],
+        ];
+
+        return [$resource, new JsonApiDocument(['data' => $resource])];
+    }
+
     /**
      * @param  list<array<string, mixed>>  $included
      */

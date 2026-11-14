@@ -293,6 +293,7 @@ class ContractGenerator
             FieldType::Excerpt => 'text (plain, shortened here)',
             FieldType::Integer => 'integer',
             FieldType::Boolean => 'boolean',
+            FieldType::Object => 'object (associative array)',
             FieldType::String => 'string',
         };
     }

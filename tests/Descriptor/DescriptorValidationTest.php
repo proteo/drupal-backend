@@ -485,6 +485,14 @@ class DescriptorValidationTest extends DescriptorTestCase
         $this->assertProblem('seo.image: unknown field or relation [poster]', $config);
     }
 
+    public function test_seo_cannot_point_at_an_object_field(): void
+    {
+        $config = $this->fixture('article');
+        $config['content_types']['article']['seo'] = ['title' => 'layout'];
+
+        $this->assertProblem('seo.title: [layout] is an object field', $config);
+    }
+
     public function test_an_entity_class_found_by_name_must_extend_the_entity_base(): void
     {
         $descriptor = $this->descriptor($this->fixture('conference'));

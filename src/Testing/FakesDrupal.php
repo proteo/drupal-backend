@@ -243,6 +243,7 @@ trait FakesDrupal
             FieldType::Date => '2024-01-01T00:00:00+00:00',
             FieldType::Integer => $n,
             FieldType::Boolean => true,
+            FieldType::Object => ['key' => 'value'],
             FieldType::String => $text,
         };
     }
