@@ -403,16 +403,7 @@ trait FakesDrupal
 
     private function sampleValue(string $name, FieldType $type, int $n): mixed
     {
-        $text = ucfirst(str_replace('_', ' ', $name)).' '.$n;
-
-        return match ($type) {
-            FieldType::Html, FieldType::Excerpt => "<p>$text</p>",
-            FieldType::Date => '2024-01-01T00:00:00+00:00',
-            FieldType::Integer => $n,
-            FieldType::Boolean => true,
-            FieldType::Object => ['key' => 'value'],
-            FieldType::String => $text,
-        };
+        return $type->sample(ucfirst(str_replace('_', ' ', $name)).' '.$n, $n);
     }
 
     private function defaultRelated(Relation $relation): mixed

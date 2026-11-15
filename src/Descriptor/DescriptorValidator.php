@@ -206,7 +206,7 @@ class DescriptorValidator
             foreach (['title' => $type->seo->title, 'description' => $type->seo->description, 'image' => $type->seo->image, 'author' => $type->seo->author] as $slot => $name) {
                 if ($name !== null && ! isset($type->fields[$name]) && ! isset($type->relations[$name])) {
                     $problems[] = "$at.seo.$slot: unknown field or relation [$name].";
-                } elseif ($name !== null && ($type->fields[$name]->type ?? null) === FieldType::Object) {
+                } elseif ($name !== null && isset($type->fields[$name]) && ! $type->fields[$name]->type->hasText()) {
                     $problems[] = "$at.seo.$slot: [$name] is an object field and has no text to show.";
                 }
             }

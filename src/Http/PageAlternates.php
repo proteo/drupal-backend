@@ -21,7 +21,11 @@ class PageAlternates
     /** @var list<Alternate>|null */
     private ?array $alternates = null;
 
-    public function __construct(private readonly Descriptor $descriptor, private readonly Request $request) {}
+    public function __construct(
+        private readonly Descriptor $descriptor,
+        private readonly Request $request,
+        private readonly LocalizedRoutes $routes,
+    ) {}
 
     /**
      * @param  list<Alternate>  $alternates
@@ -54,7 +58,7 @@ class PageAlternates
             return [];
         }
 
-        $name = $this->baseName((string) $route->getName());
+        $name = $this->routes->baseName((string) $route->getName());
 
         if ($name === '') {
             return [];
@@ -91,19 +95,5 @@ class PageAlternates
 
         // The search page and site routes: the languages a localized type is served in, else all of the site's.
         return $served === [] ? $siteLanguages : array_values(array_intersect($siteLanguages, $served));
-    }
-
-    /**
-     * The route's name without its `{locale}.` prefix, so the same route can be asked for in another language.
-     */
-    private function baseName(string $name): string
-    {
-        foreach ($this->descriptor->localization->nonDefaultLanguages() as $code) {
-            if (str_starts_with($name, $code.'.')) {
-                return substr($name, strlen($code) + 1);
-            }
-        }
-
-        return $name;
     }
 }

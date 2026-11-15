@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Proteo\DrupalBackend\Content\Alternate;
 use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Http\LocalizedRoutes;
 use Proteo\DrupalBackend\Http\PageAlternates;
 
 if (! function_exists('localized_route')) {
@@ -15,14 +16,9 @@ if (! function_exists('localized_route')) {
      */
     function localized_route(string $name, mixed $parameters = [], ?string $locale = null): string
     {
-        $descriptor = app(Descriptor::class);
-        $locale ??= (new ContentLocale($descriptor))->active();
+        $localized = app(LocalizedRoutes::class)->name($name, $locale ?? (new ContentLocale(app(Descriptor::class)))->active());
 
-        if (in_array($locale, $descriptor->localization->nonDefaultLanguages(), true) && Route::has($locale.'.'.$name)) {
-            return route($locale.'.'.$name, $parameters);
-        }
-
-        return route($name, $parameters);
+        return route(Route::has($localized) ? $localized : $name, $parameters);
     }
 }
 

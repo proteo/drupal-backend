@@ -3,13 +3,11 @@
 namespace Proteo\DrupalBackend\Http;
 
 use Closure;
-use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Http\Controllers\DrupalWebhookController;
 use Proteo\DrupalBackend\Http\Controllers\SearchPageController;
 use Proteo\DrupalBackend\Http\Controllers\SearchSuggestionsController;
-use Proteo\DrupalBackend\Http\Middleware\SetContentLocale;
 use Proteo\DrupalBackend\Http\Middleware\VerifyDrupalWebhook;
 
 /**
@@ -18,7 +16,11 @@ use Proteo\DrupalBackend\Http\Middleware\VerifyDrupalWebhook;
  */
 class InfrastructureRoutes
 {
-    public function __construct(private readonly Router $router, private readonly Descriptor $descriptor) {}
+    public function __construct(
+        private readonly Router $router,
+        private readonly Descriptor $descriptor,
+        private readonly LocalizedRoutes $localized,
+    ) {}
 
     public function register(): void
     {
@@ -52,50 +54,30 @@ class InfrastructureRoutes
 
     private function searchPage(): void
     {
-        $this->localized('throttle:content', function (string $names): Route {
-            return $this->router->get('search', SearchPageController::class)->name($names.'search');
-        });
+        $this->inEveryLanguage('throttle:content', fn () => $this->router->get('search', SearchPageController::class)->name('search'));
     }
 
     private function suggestions(): void
     {
-        $this->localized('throttle:search-suggest', function (string $names): Route {
-            return $this->router->get('search/suggest', SearchSuggestionsController::class)->name($names.'search.suggest');
-        });
+        $this->inEveryLanguage('throttle:search-suggest', fn () => $this->router->get('search/suggest', SearchSuggestionsController::class)->name('search.suggest'));
     }
 
     /**
      * Registers the routes once per non-default language that any localized type is served in (those groups
-     * first), then unprefixed; the callback gets the name prefix (`es.` or empty).
+     * first), then unprefixed.
      *
-     * @param  Closure(string): Route  $routes
+     * @param  Closure(): mixed  $routes
      */
-    private function localized(string $throttle, Closure $routes): void
+    private function inEveryLanguage(string $throttle, Closure $routes): void
     {
-        $site = $this->descriptor->localization;
         $served = [];
 
         foreach ($this->descriptor->contentTypes as $type) {
             $served = [...$served, ...$type->languages];
         }
 
-        foreach ([...$site->nonDefaultLanguages(), null] as $locale) {
-            if ($locale !== null && ! in_array($locale, $served, true)) {
-                continue;
-            }
+        $languages = array_values(array_intersect($this->descriptor->localization->nonDefaultLanguages(), $served));
 
-            $default = $locale ?? ($site->enabled ? $site->defaultLanguage : null);
-            $prefix = trim($locale.'/'.trim($this->descriptor->routes->prefix, '/'), '/');
-
-            $this->router->prefix($prefix)
-                ->middleware([...$this->descriptor->routes->middleware, SetContentLocale::class, $throttle])
-                ->group(function () use ($routes, $locale, $default): void {
-                    $route = $routes($locale === null ? '' : $locale.'.');
-
-                    if ($default !== null) {
-                        $route->defaults('locale', $default);
-                    }
-                });
-        }
+        $this->localized->group($languages, fn () => $routes(), [$throttle], $this->descriptor->routes->prefix);
     }
 }

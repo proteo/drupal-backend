@@ -7,6 +7,7 @@ use Illuminate\Routing\Route as LaravelRoute;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
+use Proteo\DrupalBackend\Http\LocalizedRoutes;
 use Proteo\DrupalBackend\Http\Middleware\SetContentLocale;
 use Proteo\DrupalBackend\Tests\TestCase;
 
@@ -51,6 +52,24 @@ class LocalizedRoutesTest extends TestCase
         $this->assertSame(['talks', 'es/talks', 'pt-br/talks'], $this->uris('talk.index'));
         $this->assertSame(['search', 'es/search', 'pt-br/search'], $this->uris('search'));
         $this->assertSame(['search/suggest', 'es/search/suggest', 'pt-br/search/suggest'], $this->uris('search.suggest'));
+    }
+
+    public function test_a_route_name_is_prefixed_only_for_a_non_default_language_and_strips_back(): void
+    {
+        $routes = app(LocalizedRoutes::class);
+
+        // The default language and a language the site does not have keep the plain name.
+        $this->assertSame(
+            ['talk', 'talk', 'es.talk', 'pt-br.talk', 'talk'],
+            array_map(fn (?string $locale): string => $routes->name('talk', $locale), [null, 'en', 'es', 'pt-br', 'fr']),
+        );
+        $this->assertSame('talk.index', $routes->baseName('pt-br.talk.index'));
+        $this->assertSame('talk.index', $routes->baseName('talk.index'));
+
+        foreach (['es', 'pt-br'] as $locale) {
+            $this->assertSame($locale, Route::getRoutes()->getByName($routes->name('talk', $locale))->defaults['locale']);
+        }
+        $this->assertSame('en', Route::getRoutes()->getByName('talk')->defaults['locale']);
     }
 
     public function test_page_routes_resolve_per_locale_and_fall_back_to_the_default_url(): void

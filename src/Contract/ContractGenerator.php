@@ -4,7 +4,6 @@ namespace Proteo\DrupalBackend\Contract;
 
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
-use Proteo\DrupalBackend\Descriptor\FieldType;
 use Proteo\DrupalBackend\Descriptor\Relation;
 use Proteo\DrupalBackend\Descriptor\RelationKind;
 use Proteo\DrupalBackend\Descriptor\Source;
@@ -200,7 +199,7 @@ class ContractGenerator
             $lines[] = '| Field | Drupal path | Type | Required |';
             $lines[] = '| --- | --- | --- | --- |';
             foreach ($type->fields as $field) {
-                $lines[] = "| `$field->name` | `$field->source` | {$this->fieldType($field->type)} | ".($field->required ? 'yes' : 'no').' |';
+                $lines[] = "| `$field->name` | `$field->source` | {$field->type->describe()} | ".($field->required ? 'yes' : 'no').' |';
             }
         }
 
@@ -338,19 +337,6 @@ class ContractGenerator
         }
 
         return $lines;
-    }
-
-    private function fieldType(FieldType $type): string
-    {
-        return match ($type) {
-            FieldType::Html => 'text (formatted, with `value`)',
-            FieldType::Date => 'date (ISO 8601)',
-            FieldType::Excerpt => 'text (plain, shortened here)',
-            FieldType::Integer => 'integer',
-            FieldType::Boolean => 'boolean',
-            FieldType::Object => 'object (associative array)',
-            FieldType::String => 'string',
-        };
     }
 
     private function target(Relation $relation): string
