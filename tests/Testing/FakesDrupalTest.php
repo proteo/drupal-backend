@@ -85,7 +85,7 @@ class FakesDrupalTest extends DescriptorTestCase
     private function assertFieldRoundTrips(Field $field, mixed $written, mixed $read, string $at): void
     {
         match ($field->type) {
-            FieldType::String, FieldType::Date, FieldType::Integer, FieldType::Boolean => $this->assertSame($written, $read, $at),
+            FieldType::String, FieldType::Date, FieldType::Integer, FieldType::Boolean, FieldType::Object => $this->assertSame($written, $read, $at),
             FieldType::Html => $this->assertStringContainsString(strip_tags((string) $written), (string) $read, $at),
             FieldType::Excerpt => $this->assertNotSame('', (string) $read, $at),
         };
