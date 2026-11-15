@@ -2,29 +2,24 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 2.0.0
 
 ### Added
 
+- **Localization** (optional; a descriptor with no `localization` key behaves exactly as before; no schema bump). Languages are one lowercase code serving as langcode, URL prefix, `hreflang` and `<html lang>`; the default language is unprefixed and the locale comes only from the URL (ADRs 0007 to 0010).
+    - Descriptor: `localization` at the root, per Source, per content type (`true`) and per Destination (`languages`), parsed into a readonly `LocalizationConfig` and checked at boot (codes, subsets, defaults, Page `routes` maps, route-segment collisions).
+    - Fetching and cache: content is fetched under the Source's language prefix and cached per prefix, with one content generation per Source for all locales. `ContentFetcher::forLocale()` is the only reader of the active locale.
+    - Entities: `Entity::language()` and `Entity::alternates()`, with `translations` and `langcode` added to localized types' sparse fieldsets.
+    - Routing: package routes exist once per language of a localized type; `SetContentLocale` sets the locale from the prefix; `Route::drupalLocalized()` wraps a site's own routes and `localized_route()` builds their URLs; Page `routes` accepts a per-language map.
+    - Fallback: lists, filter options, suggestions, search and related content send `filter[langcode]`; an item served in another language is Not found; relations may be foreign.
+    - SEO: `alternates()` helper for a language switcher; `SeoFactory` fills locale, canonical URL and `hreflang` alternates with `x-default`.
+    - Search: tabs, suggestions and highlighting follow the current locale.
+    - Uploads: `Upload::langcode()` (defaults to the app locale, may be `null`) is sent only when the Destination lists it; `UploadsFake::assertSentInLanguage()`.
+    - UI strings: package messages live in `drupal::` lang files shipped in `en`, `es` and `pt-br`, publishable with the `drupal-backend-lang` tag.
+    - Testing: `fakeLocale()`, `assertFetchedInLocale()`, localized `fakeEntity()` and `fakeRouter()`, and localized smoke tests in `DescriptorSmokeTests`.
+    - Console: `drupal:contract` and `drupal:validate` check the Drupal prerequisites, per-language listings, translations and the prefixed router, and each Destination's languages.
 - An `object` field type: Drupal sends an associative array (or a list) and the entity returns it as a plain PHP array, nested as sent and untouched. A value that is not a non-empty array maps to `null`, and a `required` one fails like any empty required field. It cannot fill a `seo` slot. The contract describes it as `object (associative array)`, `FakesDrupal` samples `['key' => 'value']`, and the scaffolder writes no helper for it.
 - `Image::dimensionsFor($size)` returns the width and height of the file `urlFor($size)` serves: the style's when the Drupal backend reports them (`image_style_uri` entries shaped `{width, height, url}` by the dimensions module), otherwise the original's, or `null` when unknown. A style whose size is not reported returns `null`, never the original's. `Image` gains a `styleDimensions` constructor argument, defaulting to `[]`, so existing code behaves as before. `FakesDrupal` accepts either style shape.
-
-### Fixed
-
-- Image styles are no longer dropped when Drupal reports them as `{width, height, url}` objects instead of URL strings.
-
-### Changed
-
-- Which entity types have a path alias, an internal id (`nid` / `tid`) and a system path is decided in one place, the `PathCapability` enum, instead of being spelled in the content type, the factory, the validator and `ItemPath`. Config and messages are unchanged.
-- Rules around a content type's role and flags are asked of one place each: `ContentType::isOptional()` (declared optional, or a Reference), `ContentType::canHaveWildcardSegments()`, `Descriptor::isSearchable()` (search enabled and the type searchable) and `Role::defaultFor()`. `ContentType::$optional` now holds the declared flag only. Behaviour and messages are unchanged.
-- Fetching an item by alias is one class, `ItemLookup::byAlias()`, used by `ContentFetcher::item()`, wildcard resolution and `drupal:validate` (with uncached clients). `WildcardResolver` takes an `ItemLookup` instead of a client closure, and the pass-through `PathResolver` is removed.
-- `SearchRequest` is built by `SearchRequests::from()` and takes the `SearchRequests` as its rules (its constructor has five parameters instead of eight); `SearchRequests` exposes its tabs, sorts, filter set and sanitiser as public properties.
-- `DescriptorValidator` is bound once in the container, and the descriptor loader, `ExtensionChecks` (which takes it as a constructor argument after the `EntityClassResolver`) and `DescriptorSmokeTests` use that one.
-
-## 2.0.0 - 2026-10-30
-
-### Added
-
 - Wildcard segments in a node type's path structure: `'path_structure' => '{category}/{alias}'` (or `guide/{topic}/{series}/{alias}`) serves the type under URLs that include other content, each wildcard naming another declared content type (node, term, any Source). The wildcard values sit between `alias_prefix` and the alias in the Drupal path, are resolved to the bound entities when the item page is requested (reused from the includes by title slug, otherwise fetched), and are readable as `$entity->category` and as view variables. Any failure to resolve a bound resource is a 404. `ContentFetcher::item()` takes the wildcard values, routes are named by the type key with a parameter per wildcard, `Entity::url()` is built from the stored path alone, `drupal:validate` checks the path structure and each wildcard, `drupal:contract` lists both sides, `FakesDrupal` gains `fakeRouter()` and wildcard values in `fakeEntity()`, and `DescriptorSmokeTests` covers bound entities and the 404.
 - `drupal:scaffold-content-entities {type?*}` creates a starter Entity class for each declared content type (or the named ones) that has none, and never overwrites one. It writes `title()`, `plain{Field}()` for excerpts and a `F j, Y` method for dates, and leaves relation and boolean methods commented out.
 - A content type can serve items that have no path alias at their system path: declare `fields.nid` on a node type or `fields.tid` on a term type, pointing at the attribute holding Drupal's internal id (`'nid' => ['source' => 'drupal_internal__nid']`). Such items link to the type's path structure followed by `node/{nid}` or `taxonomy/term/{tid}` (types with wildcard segments cannot serve unaliased items), and a system-path request for an item that has since gained an alias is redirected to it with a 301. Item routes accept the system path of their type whatever `routes.alias_pattern` allows. Drupal must expose the attribute.
@@ -33,6 +28,14 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Changed
 
+- Package messages (search view, minimum-length and ignored-filter notices, public exception and upload rejection messages) are translatable through `drupal::` lang files. English text is unchanged and is registered as a last resort, so `fallback_locale` is not touched. Descriptor tab and filter labels pass through `__()`.
+- On a localized site, non-default language codes are excluded from the catch-all route's first segment.
+- `SentUpload` gains a `langcode` constructor argument with a default, so existing code behaves as before.
+- Which entity types have a path alias, an internal id (`nid` / `tid`) and a system path is decided in one place, the `PathCapability` enum, instead of being spelled in the content type, the factory, the validator and `ItemPath`. Config and messages are unchanged.
+- Rules around a content type's role and flags are asked of one place each: `ContentType::isOptional()` (declared optional, or a Reference), `ContentType::canHaveWildcardSegments()`, `Descriptor::isSearchable()` (search enabled and the type searchable) and `Role::defaultFor()`. `ContentType::$optional` now holds the declared flag only. Behaviour and messages are unchanged.
+- Fetching an item by alias is one class, `ItemLookup::byAlias()`, used by `ContentFetcher::item()`, wildcard resolution and `drupal:validate` (with uncached clients). `WildcardResolver` takes an `ItemLookup` instead of a client closure, and the pass-through `PathResolver` is removed.
+- `SearchRequest` is built by `SearchRequests::from()` and takes the `SearchRequests` as its rules (its constructor has five parameters instead of eight); `SearchRequests` exposes its tabs, sorts, filter set and sanitiser as public properties.
+- `DescriptorValidator` is bound once in the container, and the descriptor loader, `ExtensionChecks` (which takes it as a constructor argument after the `EntityClassResolver`) and `DescriptorSmokeTests` use that one.
 - The search page derives its state in one place: `SearchRequests::from()` builds an immutable `SearchRequest` from the URL values (display term, usable term, resolved tab, validated filters, the order that fits a tab, link query), and `selecting($tab)` is the tab-switch rule (the term stays; filters and an order the new tab does not declare are dropped). The `livewire.search` view receives the same variables as before. `SearchForm::displayTerm()`, `sortOrder()` and `hasUnknownSort()` are removed.
 - `ContentMapper` gains `entity()`, `entities()` and `entityOrNull()`, which map and then run the decorators once for the document; the content fetcher, search, related content and wildcard resolution use them, so a fetch path cannot forget to decorate. `map()` stays for a caller that decorates later. `ContentType::includeQuery()` builds the `include` query part.
 - The Decoupled Router protocol is defined once, in `DecoupledRouter`: `DrupalClient::resolvePath()` builds the request and parses the answer with it, and `fakeAlias()` / `fakeRouter()` compose the answer and read the request with it (a faked alias containing `&` is no longer cut short). An Upload talks to its Destination through the `DestinationWriter` interface, implemented by the HTTP `DestinationClient` and by the `fakeUploads()` recorder, which no longer subclasses the client or inspects the call stack: `DestinationManager::client()` takes the asking Upload class.
@@ -59,6 +62,24 @@ All notable changes to this package are documented here. The format follows [Kee
 - `drupal:validate` tries Decoupled Router with the sample's resolved alias or system path instead of `attributes.path`.
 - `FakesDrupal::fakeEntity()` writes `path` under the declared source, `'path' => null` fakes an unaliased item, and `nid`/`tid` are value keys when the type declares them. `DescriptorSmokeTests` requests `$entity->url()`.
 - The published config is a sample bookstore (`book`, `author`, `category`).
+
+### Fixed
+
+- Image styles are no longer dropped when Drupal reports them as `{width, height, url}` objects instead of URL strings.
+
+### Upgrade notes
+
+- With no `localization` key, behaviour is unchanged.
+- Existing URLs stay valid; the default language is never prefixed.
+- Cache entries written before the upgrade expire inside the stale window; running `drupal:flush` is optional.
+- To adopt localization, follow the guide in order: Drupal prerequisites, descriptor keys (`drupal:validate` offline), routes, UI strings, switcher, SEO and sitemap, tests, deploy. A content type is switched on with its own flag, so types can be enabled one at a time.
+
+### Known limitations
+
+- Search relevance through related-term paths under the language filter, and `CONTAINS` collation (accents, case), are unverified against a live backend.
+- Whether JSON:API accepts `langcode` on a POST at the unprefixed endpoint is unverified; `drupal:contract` lists a live check per localized Destination.
+- Drupal must list every translation, the original included, in `translations`; `drupal:contract` flags a backend that does not.
+- Translatability of the `page` bundle and the installed `decoupled_router` version need admin access to confirm.
 
 ## 1.0.0 - 2026-10-29
 
