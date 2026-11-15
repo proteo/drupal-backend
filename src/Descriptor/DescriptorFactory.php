@@ -178,6 +178,43 @@ class DescriptorFactory
         return [$map[$default], $map];
     }
 
+    /**
+     * The public path structure: one string, or for a localized type a map of language code to the structure that
+     * language is served at (`['en' => 'tag/{alias}', 'es' => 'etiqueta/{alias}']`). A map names the site's default
+     * language and only languages the type is served in; a language it leaves out uses the default's structure.
+     * Whether the entries share one shape is checked by the validator.
+     *
+     * @param  list<string>  $languages  The languages the type is served in.
+     * @return array{0: PathStructure, 1: array<string, PathStructure>} The default language's structure, and the per-language map ([] for a string).
+     */
+    private function pathStructure(mixed $value, bool $localized, array $languages, string $default, string $at): array
+    {
+        if (! is_array($value) || array_is_list($value)) {
+            return [PathStructure::parse($value, $at), []];
+        }
+
+        if (! $localized) {
+            throw InvalidDescriptor::because($at, 'a map of languages needs a localized content type; give a single path structure string');
+        }
+
+        $map = [];
+        foreach ($value as $code => $structure) {
+            $code = $this->languageCode((string) $code, $at) ?? throw InvalidDescriptor::because($at, 'language codes must be non-empty strings');
+
+            if (! in_array($code, $languages, true)) {
+                throw InvalidDescriptor::because("$at.$code", "[$code] is not a language this content type is served in (".implode(', ', $languages).')');
+            }
+
+            $map[$code] = PathStructure::parse($structure, "$at.$code");
+        }
+
+        if (! array_key_exists($default, $map)) {
+            throw InvalidDescriptor::because($at, "the map must include the site's default language [$default]");
+        }
+
+        return [$map[$default], $map];
+    }
+
     private function languageCodes(mixed $value, string $at): array
     {
         if (! is_array($value)) {
@@ -309,6 +346,9 @@ class DescriptorFactory
         $flag = (bool) ($data['localization'] ?? false);
         $localized = $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false);
         [$aliasPrefix, $aliasPrefixes] = $this->aliasPrefix($data['alias_prefix'] ?? $key, $localized, $sources[$sourceName]->localization->languages ?? [], (string) $site->defaultLanguage, "$at.alias_prefix");
+        $pathStructure = isset($data['path_structure'])
+            ? $this->pathStructure($data['path_structure'], $localized, $sources[$sourceName]->localization->languages ?? [], (string) $site->defaultLanguage, "$at.path_structure")
+            : [PathStructure::default($key), []];
         [$routes, $localizedRoutes] = $this->pageRoutes($this->map($data, 'routes'), $site, "$at.routes");
 
         $fields = [];
@@ -351,7 +391,8 @@ class DescriptorFactory
             collectionPath: isset($data['collection_path']) && trim((string) $data['collection_path'], '/') !== ''
                 ? trim((string) $data['collection_path'], '/')
                 : $entityType.'/'.$bundle,
-            pathStructure: isset($data['path_structure']) ? PathStructure::parse($data['path_structure'], "$at.path_structure") : PathStructure::default($key),
+            pathStructure: $pathStructure[0],
+            pathStructures: $pathStructure[1],
             aliasPrefix: $aliasPrefix,
             aliasPrefixes: $aliasPrefixes,
             listingPath: isset($listing['path']) ? '/'.trim((string) $listing['path'], '/') : null,

@@ -39,6 +39,21 @@ class LocalizationDescriptorTest extends DescriptorTestCase
         $this->assertNotEmpty(array_filter($problems, fn (string $p): bool => str_contains($p, $needle)), "No problem mentions [$needle]. Got:\n".implode("\n", $problems));
     }
 
+    /**
+     * Factory errors raise at load; the needle is written `at: reason` like a validator problem.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    private function assertLoadError(string $needle, array $config): void
+    {
+        try {
+            $this->descriptor($config);
+            $this->fail("No load error mentions [$needle].");
+        } catch (InvalidDescriptor $e) {
+            $this->assertStringContainsString(str_replace(': ', ']: ', "[$needle"), $e->getMessage());
+        }
+    }
+
     // Factory
 
     public function test_without_a_localization_key_nothing_is_localized(): void
@@ -330,6 +345,82 @@ class LocalizationDescriptorTest extends DescriptorTestCase
     public function test_every_url_of_a_page_route_map_starts_with_a_slash(): void
     {
         $this->assertProblem('content_types.page.routes.about: the URL must start with a slash', $this->config(['content_types.page.localization' => true, 'content_types.page.routes.about' => ['en' => '/about', 'es' => 'acerca-de']]));
+    }
+
+    // Path structure map
+
+    public function test_a_path_structure_string_has_no_language_entries(): void
+    {
+        $type = $this->descriptor($this->config())->contentTypes['article'];
+
+        $this->assertSame([], $type->pathStructures);
+        $this->assertSame($type->pathStructure, $type->pathStructureFor('es'));
+    }
+
+    public function test_a_path_structure_map_gives_each_language_its_structure_and_inherits_the_default(): void
+    {
+        $type = $this->descriptor($this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/{alias}']]))->contentTypes['article'];
+
+        $this->assertSame('articles/{alias}', $type->pathStructure->routeUri());
+        $this->assertSame('articulos/{alias}', $type->pathStructureFor('es')->routeUri());
+        $this->assertSame('articles/{alias}', $type->pathStructureFor('pt-br')->routeUri());
+        $this->assertSame('articles/{alias}', $type->pathStructureFor()->routeUri());
+        $this->assertSame([], $this->problems($this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/{alias}']])));
+    }
+
+    public function test_a_path_structure_entry_equal_to_the_default_is_allowed(): void
+    {
+        $this->assertSame([], $this->problems($this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articles/{alias}']])));
+    }
+
+    public function test_a_path_structure_map_needs_a_localized_type(): void
+    {
+        $this->assertLoadError('content_types.page.path_structure: a map of languages needs a localized content type', $this->config(['content_types.page.path_structure' => ['en' => '{alias}', 'es' => '{alias}']]));
+    }
+
+    public function test_a_path_structure_map_must_include_the_site_default(): void
+    {
+        $this->assertLoadError("content_types.article.path_structure: the map must include the site's default language [en]", $this->config(['content_types.article.path_structure' => ['es' => 'articulos/{alias}']]));
+    }
+
+    public function test_a_path_structure_map_must_stay_within_the_sources_languages(): void
+    {
+        $config = $this->config([
+            'sources.default.localization.languages' => ['en', 'es'],
+            'content_types.article.path_structure' => ['en' => 'articles/{alias}', 'pt-br' => 'artigos/{alias}'],
+        ]);
+
+        $this->assertLoadError('content_types.article.path_structure.pt-br: [pt-br] is not a language this content type is served in', $config);
+    }
+
+    public function test_every_entry_of_a_path_structure_map_is_parsed(): void
+    {
+        $this->assertLoadError('content_types.article.path_structure.es: [articulos/{alias}/x] must contain', $this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/{alias}/x']]));
+    }
+
+    public function test_a_path_structure_entry_must_keep_the_default_shape(): void
+    {
+        $this->assertProblem('content_types.article.path_structure.es: [articulos/extra/{alias}] must have the same segment count', $this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/extra/{alias}']]));
+        $this->assertProblem('content_types.article.path_structure.es:', $this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => '{topic}/{alias}']]));
+    }
+
+    public function test_a_path_structure_entry_cannot_start_with_a_non_default_language(): void
+    {
+        $this->assertProblem('content_types.article.path_structure.pt-br: starts with [es]', $this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'pt-br' => 'es/{alias}']]));
+    }
+
+    public function test_structures_collide_within_a_language_group_only(): void
+    {
+        $config = $this->config([
+            'content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'notas/{alias}'],
+            'content_types.page.localization' => true,
+            'content_types.page.role' => 'primary',
+            'content_types.page.routes' => [],
+            'content_types.page.path_structure' => ['en' => 'pages/{alias}', 'es' => 'notas/{alias}'],
+        ]);
+
+        $this->assertProblem('content_types.page.path_structure.es: [notas/{alias}] matches the same URLs as [article]', $config);
+        $this->assertSame([], array_filter($this->problems($config), fn (string $p): bool => str_contains($p, '.path_structure: [')));
     }
 
     // Validator: route-segment collisions

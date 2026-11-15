@@ -391,9 +391,11 @@ class DescriptorValidator
             $at = "content_types.$type->key";
 
             if ($type->served) {
-                $literal = $type->pathStructure->segments[0];
-                if (preg_match('/[{}]/', $literal) !== 1) {
-                    $check("$at.path_structure", $literal);
+                foreach ([null, ...array_keys($type->pathStructures)] as $language) {
+                    $literal = $type->pathStructureFor($language)->segments[0];
+                    if (preg_match('/[{}]/', $literal) !== 1) {
+                        $check($language === null ? "$at.path_structure" : "$at.path_structure.$language", $literal);
+                    }
                 }
                 foreach (array_unique([$type->aliasPrefix, ...$type->aliasPrefixes]) as $prefix) {
                     if ($prefix !== '') {
@@ -710,23 +712,69 @@ class DescriptorValidator
      */
     private function shapes(Descriptor $descriptor, array &$problems): void
     {
-        $seen = [];
+        $this->sameShape($descriptor, $problems);
 
+        // One group per language: the default compares every served type's default structure, a non-default
+        // language the structures of the types localized in it. Cross-group collisions are not checked.
+        $groups = [];
         foreach ($descriptor->contentTypes as $type) {
             if (! $type->served) {
                 continue;
             }
 
-            $shape = $type->pathStructure->shape();
+            $groups[''][] = [$type, null];
 
-            if (isset($seen[$shape])) {
-                $problems[] = "content_types.$type->key.path_structure: [{$type->pathStructure->routeUri()}] matches the same URLs as [{$seen[$shape]}], so [$type->key] would never be reached. Give one of them a different literal segment.";
-
-                continue;
+            foreach ($type->pathStructures as $language => $structure) {
+                if ($language !== $type->siteLanguage) {
+                    $groups[$language][] = [$type, $language];
+                }
             }
-
-            $seen[$shape] = $type->key;
         }
+
+        foreach ($groups as $members) {
+            $seen = [];
+
+            foreach ($members as [$type, $language]) {
+                $structure = $type->pathStructureFor($language);
+                $shape = $structure->shape();
+                $at = "content_types.$type->key.path_structure".($language === null ? '' : ".$language");
+
+                if (isset($seen[$shape])) {
+                    $problems[] = "$at: [{$structure->routeUri()}] matches the same URLs as [{$seen[$shape]}], so [$type->key] would never be reached. Give one of them a different literal segment.";
+
+                    continue;
+                }
+
+                $seen[$shape] = $type->key;
+            }
+        }
+    }
+
+    /**
+     * A language's structure may differ from the default's in literal text only: the same segment count and the
+     * same placeholder at every position.
+     *
+     * @param  list<string>  $problems
+     */
+    private function sameShape(Descriptor $descriptor, array &$problems): void
+    {
+        foreach ($descriptor->contentTypes as $type) {
+            $default = $type->pathStructure;
+
+            foreach ($type->pathStructures as $language => $structure) {
+                if ($this->placeholders($structure) !== $this->placeholders($default)) {
+                    $problems[] = "content_types.$type->key.path_structure.$language: [{$structure->routeUri()}] must have the same segment count and the same placeholders at the same positions as the default [{$default->routeUri()}]; only literal text may differ.";
+                }
+            }
+        }
+    }
+
+    /**
+     * @return list<?string> The placeholder at each position, null for a literal.
+     */
+    private function placeholders(PathStructure $structure): array
+    {
+        return array_map(fn (string $segment): ?string => preg_match('/^\{.+\}$/', $segment) === 1 ? $segment : null, $structure->segments);
     }
 
     /**

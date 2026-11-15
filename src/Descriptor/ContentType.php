@@ -38,6 +38,7 @@ final readonly class ContentType
      * @param  string  $siteLanguage  The site's default language, the one URLs leave unprefixed; meaningful for a localized type.
      * @param  string  $sourceLanguage  The language of a resource that carries no `langcode`: its Source's default.
      * @param  array<string, string>  $aliasPrefixes  Language code to alias prefix, when `alias_prefix` is a per-language map; `aliasPrefix` is the site default's.
+     * @param  array<string, PathStructure>  $pathStructures  Language code to path structure, when `path_structure` is a per-language map; `pathStructure` is the site default's.
      */
     public function __construct(
         public string $key,
@@ -79,6 +80,7 @@ final readonly class ContentType
         public string $siteLanguage = 'en',
         public string $sourceLanguage = 'en',
         public array $aliasPrefixes = [],
+        public array $pathStructures = [],
     ) {}
 
     /**
@@ -88,6 +90,15 @@ final readonly class ContentType
     public function aliasPrefixFor(?string $language = null): string
     {
         return $language === null ? $this->aliasPrefix : ($this->aliasPrefixes[$language] ?? $this->aliasPrefix);
+    }
+
+    /**
+     * The public path structure of a language: its entry of a per-language `path_structure`, else the default one
+     * (the whole answer for a type that is not localized).
+     */
+    public function pathStructureFor(?string $language = null): PathStructure
+    {
+        return $language === null ? $this->pathStructure : ($this->pathStructures[$language] ?? $this->pathStructure);
     }
 
     /**
