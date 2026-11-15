@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Search;
 
 use Illuminate\Support\Str;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 
 /**
@@ -13,11 +14,24 @@ final readonly class SearchTabs
     public function __construct(private Descriptor $descriptor) {}
 
     /**
+     * The tabs of the current locale: a localized type only where its Source offers the language.
+     *
      * @return list<string> Content type keys.
      */
     public function keys(): array
     {
-        return $this->descriptor->search->tabs;
+        return $this->offered($this->descriptor, $this->descriptor->search->tabs);
+    }
+
+    /**
+     * @param  list<string>  $tabs
+     * @return list<string>
+     */
+    public static function offered(Descriptor $descriptor, array $tabs): array
+    {
+        $locale = new ContentLocale($descriptor);
+
+        return array_values(array_filter($tabs, fn (string $key): bool => $locale->offers($descriptor->contentType($key))));
     }
 
     /**

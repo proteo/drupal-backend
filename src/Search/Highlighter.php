@@ -3,12 +3,13 @@
 namespace Proteo\DrupalBackend\Search;
 
 use Illuminate\Support\HtmlString;
+use Normalizer;
 
 /**
  * Marks search terms in plain text and returns safe markup.
  *
  * Matching rule (shared with the suggestions script): substring,
- * case-insensitive, accents significant, longer and overlapping matches merged.
+ * case- and accent-insensitive, longer and overlapping matches merged.
  */
 final class Highlighter
 {
@@ -48,13 +49,21 @@ final class Highlighter
                 continue;
             }
 
-            // False on invalid UTF-8: show the text unmarked rather than fail.
-            if (preg_match_all('/'.preg_quote($term, '/').'/iu', $text, $found, PREG_OFFSET_CAPTURE) === false) {
+            // Invalid UTF-8: show the text unmarked rather than fail.
+            if (! mb_check_encoding($text, 'UTF-8')) {
                 return [];
             }
 
-            foreach ($found[0] as [$match, $start]) {
-                $ranges[] = [$start, $start + strlen($match)];
+            $folded ??= $this->fold($text);
+            $needle = $this->fold($term)['text'];
+
+            for ($at = 0; $needle !== '' && ($at = strpos($folded['text'], $needle, $at)) !== false; $at++) {
+                $start = $folded['starts'][$at] ?? null;
+                $end = $folded['ends'][$at + strlen($needle)] ?? null;
+
+                if ($start !== null && $end !== null) {
+                    $ranges[] = [$start, $end];
+                }
             }
         }
 
@@ -75,5 +84,37 @@ final class Highlighter
         }
 
         return $merged;
+    }
+
+    /**
+     * Lowercased, decomposed text without its combining marks, with each folded byte position tied to the byte
+     * range of the character it came from, so a match in the folded text marks the original.
+     *
+     * @return array{text: string, starts: array<int, int>, ends: array<int, int>}
+     */
+    private function fold(string $text): array
+    {
+        $folded = '';
+        $starts = [];
+        $ends = [];
+        $offset = 0;
+
+        foreach (mb_str_split($text) as $char) {
+            $length = strlen($char);
+            $plain = preg_replace('/\p{Mn}/u', '', Normalizer::normalize(mb_strtolower($char), Normalizer::FORM_D) ?: $char) ?? $char;
+
+            if ($plain !== '') {
+                $starts[strlen($folded)] = $offset;
+                $folded .= $plain;
+                $ends[strlen($folded)] = $offset + $length;
+            } elseif ($ends !== []) {
+                // A bare combining mark extends the match that ends before it.
+                $ends[array_key_last($ends)] = $offset + $length;
+            }
+
+            $offset += $length;
+        }
+
+        return ['text' => $folded, 'starts' => $starts, 'ends' => $ends];
     }
 }

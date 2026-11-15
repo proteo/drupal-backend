@@ -41,7 +41,7 @@ class SuggestionFetcher
             return [];
         }
 
-        $types = array_map(fn (string $key): ContentType => $this->descriptor->contentType($key), $config->tabs);
+        $types = array_map(fn (string $key): ContentType => $this->descriptor->contentType($key), SearchTabs::offered($this->descriptor, $config->tabs));
         $source = $this->descriptor->source($this->descriptor->defaultSource);
         $locale = new ContentLocale($this->descriptor);
 

@@ -46,7 +46,7 @@ class SearchFetcher
         $offset = $this->config->perPage * (max(1, $page) - 1);
 
         // A filter belongs to one type, so only the tabs of the types whose filters are in use can answer it.
-        $tabs = $filters->isActive() ? $this->filterSet->owners($filters) : $this->config->tabs;
+        $tabs = SearchTabs::offered($this->descriptor, $filters->isActive() ? $this->filterSet->owners($filters) : $this->config->tabs);
         $active = in_array($tab, $tabs, true) ? $tab : ($tabs[0] ?? throw new LogicException('Search needs a searchable content type.'));
 
         $plans = [];

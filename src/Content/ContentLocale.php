@@ -30,6 +30,17 @@ final readonly class ContentLocale
     }
 
     /**
+     * Whether the type has content in the current locale: a type that is not localized always does, a localized one
+     * only in the languages its Source offers.
+     */
+    public function offers(ContentType $type): bool
+    {
+        $locale = $this->for($type);
+
+        return $locale === null || in_array($locale, $type->languages, true);
+    }
+
+    /**
      * The fetch prefix of the type's requests: empty for a type that is not localized and for its Source's default language.
      */
     public function prefix(ContentType $type): string
