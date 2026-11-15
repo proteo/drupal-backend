@@ -5,6 +5,7 @@ namespace Proteo\DrupalBackend\Search;
 use InvalidArgumentException as InvalidArgument;
 use LogicException;
 use Proteo\DrupalBackend\Cache\DrupalManager;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\SearchConfig;
 use Psr\SimpleCache\InvalidArgumentException;
@@ -41,7 +42,7 @@ class SearchFetcher
      */
     public function search(SanitisedTerm $term, string $tab, int $page, SearchFilters $filters = new SearchFilters, string $sort = 'relevance'): SearchResults
     {
-        $drupal = $this->drupal->source();
+        $locale = new ContentLocale($this->descriptor);
         $offset = $this->config->perPage * (max(1, $page) - 1);
 
         // A filter belongs to one type, so only the tabs of the types whose filters are in use can answer it.
@@ -49,23 +50,31 @@ class SearchFetcher
         $active = in_array($tab, $tabs, true) ? $tab : ($tabs[0] ?? throw new LogicException('Search needs a searchable content type.'));
 
         $plans = [];
-        $requests = [];
+        // Requests are sent in one concurrent batch per fetch prefix: localized tabs through their locale's, the others unprefixed.
+        $batches = [];
 
         foreach ($tabs as $key) {
-            $plans[$key] = ['plan' => $plan = $this->backend->plan(new TabSearch(
-                $this->descriptor->contentType($key), $term, $filters, $sort, $offset, $key === $active,
-            )), 'start' => count($requests)];
-            array_push($requests, ...$plan->requests);
+            $type = $this->descriptor->contentType($key);
+            $plan = $this->backend->plan(new TabSearch($type, $term, $filters, $sort, $offset, $key === $active));
+            $prefix = $locale->prefix($type);
+            $plans[$key] = ['plan' => $plan, 'prefix' => $prefix, 'start' => count($batches[$prefix] ?? [])];
+
+            foreach ($plan->requests as $request) {
+                $batches[$prefix][] = $locale->restrict($type, $request);
+            }
         }
 
-        $responses = $drupal->search($requests);
+        $responses = [];
+        foreach ($batches as $prefix => $requests) {
+            $responses[$prefix] = $this->drupal->source(null, (string) $prefix)->search($requests);
+        }
 
         $counts = [];
         $exact = [];
         $listing = null;
 
-        foreach ($plans as $key => ['plan' => $plan, 'start' => $start]) {
-            $result = $plan->resolve(array_slice($responses, $start, count($plan->requests)), $drupal);
+        foreach ($plans as $key => ['plan' => $plan, 'prefix' => $prefix, 'start' => $start]) {
+            $result = $plan->resolve(array_slice($responses[$prefix] ?? [], $start, count($plan->requests)), $this->drupal->source(null, (string) $prefix));
             $counts[$key] = $result->count;
             $exact[$key] = $result->exact;
             $listing = $key === $active ? $result->listing : $listing;

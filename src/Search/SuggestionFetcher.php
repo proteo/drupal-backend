@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\CollectionRequest;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -41,10 +42,24 @@ class SuggestionFetcher
         }
 
         $types = array_map(fn (string $key): ContentType => $this->descriptor->contentType($key), $config->tabs);
-        $client = $this->drupal->client($this->descriptor->source($this->descriptor->defaultSource));
+        $source = $this->descriptor->source($this->descriptor->defaultSource);
+        $locale = new ContentLocale($this->descriptor);
+
+        // One concurrent batch per fetch prefix: a localized type goes through its locale's, the others unprefixed.
+        $batches = [];
+        foreach ($types as $position => $type) {
+            $batches[$locale->prefix($type)][$position] = $locale->restrict($type, $this->request($type, $term));
+        }
 
         try {
-            $responses = $client->pool(array_map(fn (ContentType $type): CollectionRequest => $this->request($type, $term), $types));
+            $responses = [];
+            foreach ($batches as $prefix => $requests) {
+                $sent = $this->drupal->client($source, (string) $prefix)->pool(array_values($requests));
+
+                foreach (array_keys($requests) as $index => $position) {
+                    $responses[$position] = $sent[$index];
+                }
+            }
         } catch (DrupalException $e) {
             report($e);
 

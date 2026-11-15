@@ -63,7 +63,15 @@ class ContentFetcher
     {
         $type = $this->descriptor->contentType($contentType);
         $response = $this->lookup()->byAlias($type, $alias, $wildcards);
-        $this->content->fetchedFor($response->document, $this->localeFor($type));
+        $locale = $this->localeFor($type);
+        $this->content->fetchedFor($response->document, $locale);
+
+        // Drupal serves another translation rather than refusing; an item not in the locale does not exist there.
+        $served = $response->data()['attributes']['langcode'] ?? null;
+
+        if ($locale !== null && is_string($served) && strtolower($served) !== $locale) {
+            throw new DrupalNotFound(['reason' => 'not translated', 'locale' => $locale, 'langcode' => $served]);
+        }
 
         $bound = $this->wildcards()->resolve($type, $wildcards, $response->document);
 
@@ -95,7 +103,8 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
         $limit ??= $type->perPage ?? throw new LogicException("Content type [$contentType] declares no listing.per_page.");
 
-        $query = ['sort' => $type->defaultSort] + $type->conditionQuery();
+        // Lists are strict: a foreign entity is never shown, and counts and pages stay exact.
+        $query = ['sort' => $type->defaultSort] + $type->conditionQuery() + $this->contentLocale()->filter($type);
 
         if ($relation !== null) {
             $narrow = $type->relations[$relation] ?? null;
@@ -131,9 +140,10 @@ class ContentFetcher
         $field = $type->titleAttribute ?? throw new LogicException("Content type [$contentType] declares no search.title_attribute.");
         $drupal = $this->drupalFor($type);
         $options = [];
+        $strict = $this->contentLocale()->filter($type);
 
         for ($page = 0; count($options) < self::OPTIONS_CAP; $page++) {
-            $response = $drupal->collection($type->collectionPath, ['sort' => $field] + $type->conditionQuery(), self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
+            $response = $drupal->collection($type->collectionPath, ['sort' => $field] + $type->conditionQuery() + $strict, self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
 
             foreach ($response->data() as $item) {
                 $id = $item['id'] ?? null;
@@ -188,30 +198,20 @@ class ContentFetcher
     }
 
     /**
-     * The only place the package reads the active locale: the request's, or the one forLocale() fixed, clamped to the
-     * site languages (else the site default). Null for a type that is not localized, which always uses the Source's
-     * default language, whatever the locale.
+     * The request's locale, or the one forLocale() fixed, as ContentLocale clamps it; null for a type that is not localized.
      */
     private function localeFor(ContentType $type): ?string
     {
-        if (! $type->localized) {
-            return null;
-        }
+        return $this->contentLocale()->for($type);
+    }
 
-        $site = $this->descriptor->localization;
-        $locale = strtolower($this->locale ?? app()->getLocale());
-
-        return $site->has($locale) ? $locale : (string) $site->defaultLanguage;
+    private function contentLocale(): ContentLocale
+    {
+        return new ContentLocale($this->descriptor, $this->locale);
     }
 
     private function drupalFor(ContentType $type): CachedDrupal
     {
-        $locale = $this->localeFor($type);
-
-        if ($locale === null) {
-            return $this->drupal->source($type->source);
-        }
-
-        return $this->drupal->source($type->source, $this->descriptor->source($type->source)->localization->prefixFor($locale));
+        return $this->drupal->source($type->source, $this->contentLocale()->prefix($type));
     }
 }

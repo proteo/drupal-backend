@@ -5,6 +5,8 @@ namespace Proteo\DrupalBackend\Content\Related;
 use Illuminate\Support\Collection;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\CollectionRequest;
+use Proteo\DrupalBackend\Client\DrupalResponse;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Descriptor\ContentType;
@@ -31,6 +33,7 @@ class NativeRelatedStrategy implements RelatedStrategy
     public function related(RelatedRequest $request): Collection
     {
         $source = $this->descriptor->contentType($request->source->type);
+        $locale = new ContentLocale($this->descriptor);
         $wanted = [];
 
         foreach ($request->criteria as $position => $criterion) {
@@ -53,7 +56,7 @@ class NativeRelatedStrategy implements RelatedStrategy
             return collect();
         }
 
-        $responses = $this->drupal->source($source->source)->search(array_column($sends, 'request'));
+        $responses = $this->send($source, $sends);
         $candidates = [];
 
         foreach ($sends as $position => ['type' => $type]) {
@@ -64,6 +67,10 @@ class NativeRelatedStrategy implements RelatedStrategy
                     $candidates[$item['id']] ??= ['type' => $type, 'item' => $item, 'document' => $document];
                 }
             }
+        }
+
+        foreach ($candidates as $candidate) {
+            $this->content->fetchedFor($candidate['document'], $locale->for($candidate['type']));
         }
 
         foreach ($candidates as $id => $candidate) {
@@ -93,6 +100,37 @@ class NativeRelatedStrategy implements RelatedStrategy
         }
 
         return collect(array_map(fn (string $id): Entity => $entities[$id], array_keys($taken)))->values();
+    }
+
+    /**
+     * Sends the requests through the Source's client, one batch per fetch prefix: the targets that are localized go
+     * through their locale's prefix and carry its strict language filter, the others as they always did.
+     *
+     * @param  list<array{type: ContentType, request: CollectionRequest}>  $sends
+     * @return array<int, DrupalResponse> In the order of $sends.
+     */
+    private function send(ContentType $source, array $sends): array
+    {
+        $locale = new ContentLocale($this->descriptor);
+        $batches = [];
+
+        foreach ($sends as $position => ['type' => $type, 'request' => $request]) {
+            $batches[$locale->prefix($type)][$position] = $locale->restrict($type, $request);
+        }
+
+        $responses = [];
+
+        foreach ($batches as $prefix => $requests) {
+            $sent = $this->drupal->source($source->source, (string) $prefix)->search(array_values($requests));
+
+            foreach (array_keys($requests) as $index => $position) {
+                $responses[$position] = $sent[$index];
+            }
+        }
+
+        ksort($responses);
+
+        return $responses;
     }
 
     /**

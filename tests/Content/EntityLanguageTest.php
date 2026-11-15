@@ -162,7 +162,10 @@ class EntityLanguageTest extends DescriptorTestCase
         $fetcher = new ContentFetcher(new DrupalManager($this->descriptor), $this->descriptor, $mapper);
 
         $this->assertFalse($fetcher->item('talk', '/hola')->isForeign());
-        $this->assertTrue($fetcher->item('talk', '/hi')->isForeign());
+
+        // An item served in another language is Not found (ADR 0009); only relations can be foreign.
+        $this->expectException(DrupalNotFound::class);
+        $fetcher->item('talk', '/hi');
     }
 
     // FakesDrupal
