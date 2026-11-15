@@ -25,12 +25,12 @@ class AlternatesTest extends DescriptorTestCase
     /**
      * @param  array<string, mixed>  $translations
      */
-    private function talk(string $language, string $path, array $translations, ?string $fetchedFor = null, string $type = 'talk'): Entity
+    private function talk(string $language, string $path, array $translations, ?string $fetchedFor = null, string $type = 'talk', array $overrides = []): Entity
     {
         $this->descriptor = $this->descriptor(array_replace_recursive($this->fixture('conference'), [
             'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
             'content_types' => ['talk' => ['localization' => true]],
-        ]));
+        ], $overrides));
         $mapper = new ContentMapper($this->descriptor, new EntityFactory($this->descriptor), 'https://app.test');
 
         $fake = $this->fakeEntity($type, ['path' => $path], attributes: ['langcode' => $language, 'translations' => $translations]);
@@ -64,6 +64,19 @@ class AlternatesTest extends DescriptorTestCase
         $this->assertSame(['pt-BR'], array_values(array_map(fn (Alternate $a): string => $a->hreflang, array_filter($alternates, fn (Alternate $a): bool => $a->locale === 'pt-br'))));
         $this->assertSame(['es'], array_values(array_map(fn (Alternate $a): string => $a->locale, array_filter($alternates, fn (Alternate $a): bool => $a->current))));
         $this->assertSame($alternates[1]->url, $alternates[1]->switchUrl);
+    }
+
+    public function test_each_alternate_carries_its_languages_path_structure(): void
+    {
+        $talk = $this->talk('es', '/hola', [
+            'en' => ['title' => 'Hi', 'path' => '/hi'],
+            'es' => ['title' => 'Hola', 'path' => '/es/hola'],
+            'pt-br' => ['title' => 'Oi', 'path' => '/pt-br/oi'],
+        ], overrides: ['content_types' => ['talk' => ['path_structure' => ['en' => 'talk/{alias}', 'es' => 'charla/{alias}']]]]);
+
+        // `pt-br` is not in the map, so it keeps the default's structure.
+        $this->assertSame(['en' => 'http://localhost/talk/hi', 'es' => 'http://localhost/es/charla/hola', 'pt-br' => 'http://localhost/pt-br/talk/oi'], $this->urls($talk->alternates()));
+        $this->assertSame('http://localhost/es/charla/hola', $talk->url());
     }
 
     public function test_a_missing_translation_is_omitted_never_linked(): void

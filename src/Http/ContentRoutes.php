@@ -77,7 +77,7 @@ class ContentRoutes
         // literals before those with parameters, and a catch-all `{alias}` structure (which matches anything)
         // comes last, whatever order the descriptor uses.
         $items = $types;
-        uasort($items, fn (ContentType $a, ContentType $b): int => $a->pathStructure->specificity() <=> $b->pathStructure->specificity());
+        uasort($items, fn (ContentType $a, ContentType $b): int => $a->pathStructureFor($locale)->specificity() <=> $b->pathStructureFor($locale)->specificity());
 
         // The locale is a route default, so SetContentLocale needs no URL parsing. The default set carries the
         // site default only when the site is localized, so a site without `localization` registers what it always did.
@@ -106,14 +106,15 @@ class ContentRoutes
                 }
 
                 foreach ($items as $type) {
-                    $route = $this->localeDefault($this->router->get($type->pathStructure->routeUri(), ContentItemController::class), $localeDefault)
+                    $structure = $type->pathStructureFor($locale);
+                    $route = $this->localeDefault($this->router->get($structure->routeUri(), ContentItemController::class), $localeDefault)
                         ->defaults('contentType', $type->key)
                         // Wildcard types have no system-path variant: no redirect, and an item without alias is a bad response.
-                        ->where('alias', $this->exclude($type->pathStructure->wildcards() === [] ? $type->itemPath()->routePattern($routes->aliasPattern) : $routes->aliasPattern, $type->pathStructure->isCatchAll() ? $excluded : []))
+                        ->where('alias', $this->exclude($structure->wildcards() === [] ? $type->itemPath()->routePattern($routes->aliasPattern) : $routes->aliasPattern, $structure->isCatchAll() ? $excluded : []))
                         ->name($names.$type->key);
 
                     // A leading wildcard would take `/es/...` too, which must stay a 404 for a type that is not localized.
-                    $first = $type->pathStructure->segments[0];
+                    $first = $structure->segments[0];
                     if ($excluded !== [] && $first !== PathStructure::ALIAS && str_starts_with($first, '{')) {
                         $route->where(trim($first, '{}'), $this->exclude('[^/]+', $excluded));
                     }

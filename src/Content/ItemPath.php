@@ -232,19 +232,19 @@ final readonly class ItemPath
             'content_type' => $this->type->key,
             'resource' => $resource['type'] ?? null,
             'path' => $path,
-            'path_structure' => $this->type->pathStructure->routeUri(),
+            'path_structure' => $this->type->pathStructureFor($language)->routeUri(),
             'alias_prefix' => $this->type->aliasPrefixFor($language),
         ]);
     }
 
     /**
-     * The language a resource is served in: its `langcode` for a type with per-language alias prefixes, else none.
+     * The language a resource is served in: its `langcode` for a type with per-language alias prefixes or path structures, else none.
      *
      * @param  array<string, mixed>  $resource
      */
     private function languageOf(array $resource): ?string
     {
-        if ($this->type->aliasPrefixes === []) {
+        if ($this->type->aliasPrefixes === [] && $this->type->pathStructures === []) {
             return null;
         }
 

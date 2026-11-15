@@ -73,6 +73,21 @@ class SuggestionFetcherTest extends DescriptorTestCase
         ], $found);
     }
 
+    public function test_a_suggestion_in_a_translated_language_uses_that_languages_path_structure(): void
+    {
+        $this->fake(['talk' => ['data' => [
+            ['type' => 'node--talk', 'id' => 'b1', 'attributes' => ['title' => 'Hola', 'path' => '/hola', 'langcode' => 'es']],
+            ['type' => 'node--talk', 'id' => 'b2', 'attributes' => ['title' => 'Hi', 'path' => '/hi', 'langcode' => 'en']],
+        ]]]);
+
+        $found = $this->fetcher([
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es'], 'default_language' => 'en'],
+            'content_types' => ['talk' => ['localization' => true, 'path_structure' => ['en' => 'talk/{alias}', 'es' => 'charla/{alias}']]],
+        ])->suggest('hola');
+
+        $this->assertSame(['http://app.test/es/charla/hola', 'http://app.test/talk/hi'], array_map(fn (Suggestion $s): string => $s->url, array_values(array_filter($found, fn (Suggestion $s): bool => $s->type === 'talk'))));
+    }
+
     public function test_each_type_is_queried_on_its_native_collection_by_its_own_title_field(): void
     {
         $this->fake([]);

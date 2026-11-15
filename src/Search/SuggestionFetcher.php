@@ -140,7 +140,11 @@ class SuggestionFetcher
             $subtitle = is_string($name) ? html_entity_decode($name) : '';
         }
 
-        return new Suggestion($type->key, html_entity_decode($title), $type->url($path), $subtitle);
+        // A localized item links to the language it was fetched in, so its URL takes that language's structure.
+        $langcode = $item['attributes']['langcode'] ?? null;
+        $language = $type->localized ? (is_string($langcode) && $langcode !== '' ? strtolower($langcode) : $type->sourceLanguage) : null;
+
+        return new Suggestion($type->key, html_entity_decode($title), $type->url($path, $language), $subtitle);
     }
 
     private function subtitleRelation(ContentType $type): ?Relation

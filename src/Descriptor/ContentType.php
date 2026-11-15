@@ -295,10 +295,12 @@ final readonly class ContentType
      */
     public function url(string $path, ?string $language = null): string
     {
-        $parts = $this->itemPath()->split($path, $language)
-            ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$this->pathStructure->routeUri()}] of content type [{$this->key}].");
+        $structure = $this->pathStructureFor($language);
 
-        $path = $this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]);
+        $parts = $this->itemPath()->split($path, $language)
+            ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$structure->routeUri()}] of content type [{$this->key}].");
+
+        $path = $structure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]);
 
         if ($this->localized && $language !== null) {
             if (! in_array($language, $this->languages, true)) {
