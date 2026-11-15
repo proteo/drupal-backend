@@ -329,7 +329,10 @@ class BackendValidator
         }
 
         $contract = "contract section \"Content type `$type->key`\"";
-        $expected = "alias `{$type->pathStructure->routeUri()}` with an alias prefix of `$type->aliasPrefix`";
+        // The sample is checked in the language it is served in: its alias prefix may be translated.
+        $langcode = $item['attributes']['langcode'] ?? null;
+        $language = $type->localized ? (is_string($langcode) && $langcode !== '' ? strtolower($langcode) : $type->sourceLanguage) : null;
+        $expected = "alias `{$type->pathStructure->routeUri()}` with an alias prefix of `{$type->aliasPrefixFor($language)}`";
 
         try {
             $path = $type->itemPath()->alias($item);
@@ -337,7 +340,7 @@ class BackendValidator
             return [];
         }
 
-        $parts = $path === null ? null : $type->itemPath()->split($path);
+        $parts = $path === null ? null : $type->itemPath()->split($path, $language);
 
         if ($parts === null) {
             return [new CheckResult(CheckStatus::Fail, $type->key, 'Path structure', $expected, $path === null ? 'no alias' : "`$path` does not fit", "Give items an alias of the form `/<alias_prefix>/<wildcards>/<alias>`; $contract.")];

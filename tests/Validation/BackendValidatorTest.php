@@ -577,4 +577,20 @@ class BackendValidatorTest extends DescriptorTestCase
         $result = $this->assertStatus(CheckStatus::Fail, 'post', 'Wildcard topic');
         $this->assertStringContainsString('contract section', $result->hint);
     }
+
+    public function test_a_translated_alias_prefix_is_checked_in_the_samples_language(): void
+    {
+        $this->useFixture('blog', [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es'], 'default_language' => 'en'],
+            'content_types' => ['post' => ['localization' => true, 'alias_prefix' => ['en' => '', 'es' => 'articulos']]],
+        ]);
+        $this->postSample('/articulos/php/dune', [
+            '/node/post' => Http::response(['data' => [['type' => 'node--post', 'id' => 'e34b1bd7-3e4a-4fd4-95e3-1eb97741f0ce', 'attributes' => ['title' => 'Dune', 'path' => '/articulos/php/dune', 'langcode' => 'es']]], 'included' => []]),
+        ]);
+
+        $result = $this->assertStatus(CheckStatus::Pass, 'post', 'Path structure');
+        $this->assertStringContainsString('with an alias prefix of `articulos`', $result->expected);
+        // Split with the prefix, the wildcard is `php`; without it the prefix would be read as the topic.
+        $this->assertStringContainsString('/topics/php', $this->assertStatus(CheckStatus::Pass, 'post', 'Wildcard topic')->expected);
+    }
 }

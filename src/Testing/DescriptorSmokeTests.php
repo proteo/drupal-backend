@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Testing;
 
 use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
 use Proteo\DrupalBackend\Descriptor\Relation;
 use Proteo\DrupalBackend\Descriptor\RelationKind;
 use Proteo\DrupalBackend\Search\SearchBackend;
+use Proteo\DrupalBackend\Search\SearchTabs;
+use Proteo\DrupalBackend\Search\Suggestion;
+use Proteo\DrupalBackend\Search\SuggestionFetcher;
 
 /**
  * Smoke tests generated from a project's descriptor, for its own test suite.
@@ -107,9 +111,9 @@ trait DescriptorSmokeTests
      * @param  array{0: array<string, mixed>, 1: list<array<string, mixed>>}  $entity
      * @return array<string, array{0: array<string, mixed>, 1: list<array<string, mixed>>}> By wildcard name.
      */
-    private function fakeBoundEntities(ContentType $type, array $entity): array
+    private function fakeBoundEntities(ContentType $type, array $entity, ?string $language = null): array
     {
-        $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'));
+        $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'), $language);
         $bound = [];
 
         foreach ($type->pathStructure->wildcards() as $name) {
@@ -155,7 +159,7 @@ trait DescriptorSmokeTests
                 $entity = $this->fakeEntity($type->key);
                 // Built in the locale, so it is the URL the site would link to from a page in that language.
                 $url = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url();
-                $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity));
+                $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity, $locale));
 
                 $this->assertStringStartsWith("/$locale/", parse_url($url, PHP_URL_PATH), "The URL of [$type->key] in [$locale] must carry its prefix.");
 
@@ -163,6 +167,100 @@ trait DescriptorSmokeTests
                     ->assertOk()
                     ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->language() === $locale && ! $viewed->isForeign());
             }
+        }
+    }
+
+    /**
+     * The languages of a localized item type, each with a fresh fake and the entity as the site would map it.
+     *
+     * @param  array<string, ContentType>  $types
+     * @return \Generator<int, array{ContentType, string, array{0: array<string, mixed>, 1: list<array<string, mixed>>}, Entity}>
+     */
+    private function localizedItems(array $types): \Generator
+    {
+        foreach ($types as $type) {
+            foreach ($this->nonDefaultLanguages($type) as $locale) {
+                $this->fakeLocale($locale);
+                $entity = $this->fakeEntity($type->key);
+
+                yield [$type, $locale, $entity, app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))];
+            }
+        }
+    }
+
+    public function test_a_localized_item_is_served_at_its_languages_path_structure(): void
+    {
+        $types = $this->localizedItemTypes();
+        $this->skipWhen($types === [], 'No localized content type has item routes yet.');
+
+        foreach ($this->localizedItems($types) as [$type, $locale, $entity, $mapped]) {
+            $url = $mapped->url();
+            $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity, $locale));
+
+            $this->get($url)
+                ->assertOk()
+                ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->language() === $locale);
+        }
+    }
+
+    public function test_a_translated_structure_has_no_old_form_under_its_language_prefix(): void
+    {
+        $types = array_filter(
+            $this->localizedItemTypes(),
+            fn (ContentType $type): bool => array_any($this->nonDefaultLanguages($type), fn (string $locale): bool => $type->pathStructureFor($locale)->routeUri() !== $type->pathStructure->routeUri()),
+        );
+        $this->skipWhen($types === [], 'No localized content type gives a language a path structure of its own.');
+
+        foreach ($this->localizedItems($types) as [$type, $locale, $entity]) {
+            if ($type->pathStructureFor($locale)->routeUri() === $type->pathStructure->routeUri()) {
+                continue;
+            }
+
+            $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity, $locale));
+            $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'), $locale);
+
+            $this->get('/'.$locale.'/'.$type->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]))->assertNotFound();
+        }
+    }
+
+    public function test_canonical_and_hreflang_urls_are_served_by_their_languages_routes(): void
+    {
+        $types = $this->localizedItemTypes();
+        $this->skipWhen($types === [], 'No localized content type has item routes yet.');
+
+        foreach ($this->localizedItems($types) as [$type, $locale, , $mapped]) {
+            $current = array_values(array_filter($mapped->alternates(), fn (Alternate $alternate): bool => $alternate->current));
+            $this->assertSame($mapped->url(), $current[0]->url ?? null, "The canonical URL of [$type->key] in [$locale] must be its current alternate.");
+
+            foreach ($mapped->alternates() as $alternate) {
+                $name = Route::getRoutes()->match(Request::create($alternate->url))->getName();
+
+                $this->assertSame($alternate->locale === $type->siteLanguage ? $type->key : "$alternate->locale.$type->key", $name, "The [$alternate->locale] alternate of [$type->key] must be served by its language's route.");
+            }
+        }
+    }
+
+    public function test_a_search_suggestion_links_to_the_localized_item_url(): void
+    {
+        $descriptor = $this->drupalDescriptor();
+        $this->skipWhen(! $descriptor->search->enabled, 'Search is disabled in this descriptor.');
+
+        $types = array_filter($this->localizedItemTypes(), fn (ContentType $type): bool => in_array($type->key, SearchTabs::offered($descriptor, $descriptor->search->tabs), true));
+        $this->skipWhen($types === [], 'No localized content type is offered in the search suggestions.');
+
+        foreach ($this->localizedItems($types) as [$type, $locale]) {
+            $this->resetHttpFakes();
+            $collection = $this->fakeCollection($type->key, 1);
+            Http::fake(['*' => Http::response($collection)]);
+            $document = new JsonApiDocument($collection);
+            $expected = app(ContentMapper::class)->map($type->key, $document->data()[0], $document)->url();
+
+            $links = array_map(
+                fn (Suggestion $suggestion): string => $suggestion->url,
+                array_filter(app(SuggestionFetcher::class)->suggest(str_repeat('s', $descriptor->search->termMin)), fn (Suggestion $suggestion): bool => $suggestion->type === $type->key),
+            );
+
+            $this->assertContains($expected, $links, "A suggestion for [$type->key] in [$locale] must link to the item URL.");
         }
     }
 

@@ -25,6 +25,8 @@ class RoutedLocalizedConferenceSmokeTest extends TestCase
         $config['localization'] = ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'];
         $config['content_types']['talk']['localization'] = true;
         $config['content_types']['speaker']['localization'] = true;
+        // `pt-br` inherits the default, so both a translated and an inherited language are exercised.
+        $config['content_types']['talk']['path_structure'] = ['en' => 'talk/{alias}', 'es' => 'charla/{alias}'];
 
         return $config;
     }

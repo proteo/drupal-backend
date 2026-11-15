@@ -293,7 +293,7 @@ class ContractGenerator
             $itemPath = $type->itemPath();
             $structure = $type->pathStructure->routeUri();
 
-            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `{$itemPath->template('<alias_prefix>')}` (here `{$itemPath->template($type->aliasPrefix)}`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.";
+            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `{$itemPath->template('<alias_prefix>')}` (here `{$itemPath->template($type->aliasPrefix)}`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.".($type->pathStructures === [] ? '' : ' The public structure may differ per language; Drupal only needs the alias prefix and the wildcard values.');
         }
 
         foreach ($this->descriptor->contentTypes as $binder) {

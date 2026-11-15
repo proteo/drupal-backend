@@ -109,6 +109,21 @@ class ContractTest extends DescriptorTestCase
         $this->assertStringContainsString('Bound by `guide` through `{series}`', $markdown);
     }
 
+    public function test_a_type_with_a_per_language_structure_says_the_public_structure_may_differ(): void
+    {
+        $config = $this->fixture('blog');
+        $this->assertStringNotContainsString('may differ per language', $this->markdown($config));
+
+        $config['localization'] = ['enabled' => true, 'languages' => ['en', 'es'], 'default_language' => 'en'];
+        $config['content_types']['guide']['localization'] = true;
+        $config['content_types']['guide']['path_structure'] = ['en' => 'guide/{topic}/{series}/{alias}', 'es' => 'guia/{topic}/{series}/{alias}'];
+
+        $markdown = $this->markdown($config);
+
+        $this->assertStringContainsString('Path structure `guide/{topic}/{series}/{alias}`', $markdown);
+        $this->assertStringContainsString('The public structure may differ per language; Drupal only needs the alias prefix and the wildcard values.', $markdown);
+    }
+
     public function test_the_payload_is_described_as_the_changes_envelope(): void
     {
         $markdown = $this->markdown($this->fixture('conference'));
