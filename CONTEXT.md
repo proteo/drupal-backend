@@ -53,7 +53,9 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Destination languages**: the languages a Destination's Drupal accepts for writes, from its `localization` block (inherited from its Source when it names one). An Upload sends its `langcode` only when it is one of them; otherwise Drupal's default language applies.
 - **Alternate**: one language version of an item, with its language and URL. It is what the language switcher, `hreflang` and the canonical choice are built from; only translations that exist are alternates.
 - **Localized route**: a frontend route that exists once per language of a localized type, the default language unprefixed and the others under their code.
-- **Active locale**: the language of the current request, taken from the URL prefix and held in `app()->getLocale()`; the only place the package reads it is `ContentFetcher`.
+- **Active locale**: the language of the current request, taken from the URL prefix and held in `app()->getLocale()`, clamped to the site languages. For content the package reads it only in `ContentLocale`; an Upload's default `langcode()` is the one other reader.
+- **Per-language value**: a descriptor value that may differ by language (`alias_prefix`, `path_structure`, a Page route): one value, or on a localized type a map of language to value naming the site default; a language the map leaves out gets the default's.
+- **Localized fetch**: fetching a type's content in one locale: its fetch prefix, its language's alias prefix, the strict list filter, and the locale recorded so foreign entities are flagged. Callers never pass a language.
 
 ## Failure vocabulary
 

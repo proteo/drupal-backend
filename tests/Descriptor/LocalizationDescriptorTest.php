@@ -5,6 +5,7 @@ namespace Proteo\DrupalBackend\Tests\Descriptor;
 use Illuminate\Support\Arr;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
+use Proteo\DrupalBackend\Descriptor\PerLanguage;
 
 class LocalizationDescriptorTest extends DescriptorTestCase
 {
@@ -171,8 +172,10 @@ class LocalizationDescriptorTest extends DescriptorTestCase
         $config = $this->config(['content_types.page.localization' => true, 'content_types.page.routes' => ['about' => ['EN' => '/about', 'es' => '/acerca-de'], 'contact' => '/contact']]);
         $page = $this->descriptor($config)->contentType('page');
 
-        $this->assertSame(['about' => '/about', 'contact' => '/contact'], $page->routes);
-        $this->assertSame(['about' => ['en' => '/about', 'es' => '/acerca-de']], $page->localizedRoutes);
+        $this->assertSame(['about' => '/about', 'contact' => '/contact'], array_map(fn (PerLanguage $url): string => $url->default, $page->routes));
+        $this->assertSame(['en' => '/about', 'es' => '/acerca-de'], $page->routes['about']->map);
+        $this->assertSame('/acerca-de', $page->routes['about']->for('es'));
+        $this->assertFalse($page->routes['contact']->isMap());
         $this->assertSame([], $this->problems($config));
     }
 
@@ -323,12 +326,12 @@ class LocalizationDescriptorTest extends DescriptorTestCase
 
     public function test_a_page_route_map_needs_a_localized_type(): void
     {
-        $this->assertProblem('content_types.page.routes.about: a map of language to URL needs a localized type', $this->config(['content_types.page.routes.about' => ['en' => '/about', 'es' => '/acerca-de']]));
+        $this->assertProblem('content_types.page.routes.about: a map of languages needs a localized content type', $this->config(['content_types.page.routes.about' => ['en' => '/about', 'es' => '/acerca-de']]));
     }
 
     public function test_a_page_route_map_must_include_the_site_default(): void
     {
-        $this->assertProblem('the map must include the site default language [en]', $this->config(['content_types.page.localization' => true, 'content_types.page.routes.about' => ['es' => '/acerca-de']]));
+        $this->assertProblem("content_types.page.routes.about: the map must include the site's default language [en]", $this->config(['content_types.page.localization' => true, 'content_types.page.routes.about' => ['es' => '/acerca-de']]));
     }
 
     public function test_a_page_route_map_must_stay_within_the_sources_languages(): void
@@ -339,7 +342,7 @@ class LocalizationDescriptorTest extends DescriptorTestCase
             'content_types.page.routes.about' => ['en' => '/about', 'pt-br' => '/sobre'],
         ]);
 
-        $this->assertProblem('content_types.page.routes.about: [pt-br] is not a language of Source [default]', $config);
+        $this->assertProblem('content_types.page.routes.about.pt-br: [pt-br] is not a language this content type is served in', $config);
     }
 
     public function test_every_url_of_a_page_route_map_starts_with_a_slash(): void
@@ -353,18 +356,18 @@ class LocalizationDescriptorTest extends DescriptorTestCase
     {
         $type = $this->descriptor($this->config())->contentTypes['article'];
 
-        $this->assertSame([], $type->pathStructures);
-        $this->assertSame($type->pathStructure, $type->pathStructureFor('es'));
+        $this->assertFalse($type->pathStructure->isMap());
+        $this->assertSame($type->pathStructure->default, $type->pathStructure->for('es'));
     }
 
     public function test_a_path_structure_map_gives_each_language_its_structure_and_inherits_the_default(): void
     {
         $type = $this->descriptor($this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/{alias}']]))->contentTypes['article'];
 
-        $this->assertSame('articles/{alias}', $type->pathStructure->routeUri());
-        $this->assertSame('articulos/{alias}', $type->pathStructureFor('es')->routeUri());
-        $this->assertSame('articles/{alias}', $type->pathStructureFor('pt-br')->routeUri());
-        $this->assertSame('articles/{alias}', $type->pathStructureFor()->routeUri());
+        $this->assertSame('articles/{alias}', $type->pathStructure->default->routeUri());
+        $this->assertSame('articulos/{alias}', $type->pathStructure->for('es')->routeUri());
+        $this->assertSame('articles/{alias}', $type->pathStructure->for('pt-br')->routeUri());
+        $this->assertSame('articles/{alias}', $type->pathStructure->default->routeUri());
         $this->assertSame([], $this->problems($this->config(['content_types.article.path_structure' => ['en' => 'articles/{alias}', 'es' => 'articulos/{alias}']])));
     }
 
@@ -375,12 +378,12 @@ class LocalizationDescriptorTest extends DescriptorTestCase
 
     public function test_a_path_structure_map_needs_a_localized_type(): void
     {
-        $this->assertLoadError('content_types.page.path_structure: a map of languages needs a localized content type', $this->config(['content_types.page.path_structure' => ['en' => '{alias}', 'es' => '{alias}']]));
+        $this->assertProblem('content_types.page.path_structure: a map of languages needs a localized content type', $this->config(['content_types.page.path_structure' => ['en' => '{alias}', 'es' => '{alias}']]));
     }
 
     public function test_a_path_structure_map_must_include_the_site_default(): void
     {
-        $this->assertLoadError("content_types.article.path_structure: the map must include the site's default language [en]", $this->config(['content_types.article.path_structure' => ['es' => 'articulos/{alias}']]));
+        $this->assertProblem("content_types.article.path_structure: the map must include the site's default language [en]", $this->config(['content_types.article.path_structure' => ['es' => 'articulos/{alias}']]));
     }
 
     public function test_a_path_structure_map_must_stay_within_the_sources_languages(): void
@@ -390,7 +393,7 @@ class LocalizationDescriptorTest extends DescriptorTestCase
             'content_types.article.path_structure' => ['en' => 'articles/{alias}', 'pt-br' => 'artigos/{alias}'],
         ]);
 
-        $this->assertLoadError('content_types.article.path_structure.pt-br: [pt-br] is not a language this content type is served in', $config);
+        $this->assertProblem('content_types.article.path_structure.pt-br: [pt-br] is not a language this content type is served in', $config);
     }
 
     public function test_every_entry_of_a_path_structure_map_is_parsed(): void

@@ -249,22 +249,43 @@ class DescriptorValidator
             $problems[] = "$at.localization: Source [$type->source] is monolingual, so the type cannot be localized.";
         }
 
-        foreach ($type->localizedRoutes as $slug => $map) {
-            if (! $type->localized) {
-                $problems[] = "$at.routes.$slug: a map of language to URL needs a localized type.";
+        $this->perLanguage($descriptor, $type, $type->aliasPrefix, "$at.alias_prefix", $problems);
+        $this->perLanguage($descriptor, $type, $type->pathStructure, "$at.path_structure", $problems);
 
-                continue;
-            }
+        foreach ($type->routes as $slug => $url) {
+            $this->perLanguage($descriptor, $type, $url, "$at.routes.$slug", $problems);
+        }
+    }
 
-            foreach (array_keys($map) as $code) {
-                if (! in_array($code, $source->localization->languages, true)) {
-                    $problems[] = "$at.routes.$slug: [$code] is not a language of Source [$type->source].";
-                }
-            }
+    /**
+     * A per-language map fits its type: the type is localized, each code is a language it is served in, and the
+     * site's default language has an entry. The same rules for every key that may vary by language.
+     *
+     * @param  PerLanguage<mixed>  $value
+     * @param  list<string>  $problems
+     */
+    private function perLanguage(Descriptor $descriptor, ContentType $type, PerLanguage $value, string $at, array &$problems): void
+    {
+        if (! $value->isMap()) {
+            return;
+        }
 
-            if (! isset($map[$site->defaultLanguage])) {
-                $problems[] = "$at.routes.$slug: the map must include the site default language [$site->defaultLanguage].";
+        if (! $type->localized) {
+            $problems[] = "$at: a map of languages needs a localized content type; give a single value.";
+
+            return;
+        }
+
+        foreach (array_keys($value->map) as $code) {
+            if (! in_array($code, $type->languages, true)) {
+                $problems[] = "$at.$code: [$code] is not a language this content type is served in (".implode(', ', $type->languages).').';
             }
+        }
+
+        $default = (string) $descriptor->localization->defaultLanguage;
+
+        if (! array_key_exists($default, $value->map)) {
+            $problems[] = "$at: the map must include the site's default language [$default].";
         }
     }
 
@@ -391,13 +412,13 @@ class DescriptorValidator
             $at = "content_types.$type->key";
 
             if ($type->served) {
-                foreach ([null, ...array_keys($type->pathStructures)] as $language) {
-                    $literal = $type->pathStructureFor($language)->segments[0];
+                foreach ([null, ...array_keys($type->pathStructure->map)] as $language) {
+                    $literal = $type->pathStructure->for($language)->segments[0];
                     if (preg_match('/[{}]/', $literal) !== 1) {
                         $check($language === null ? "$at.path_structure" : "$at.path_structure.$language", $literal);
                     }
                 }
-                foreach (array_unique([$type->aliasPrefix, ...$type->aliasPrefixes]) as $prefix) {
+                foreach ($type->aliasPrefix->values() as $prefix) {
                     if ($prefix !== '') {
                         $check("$at.alias_prefix", $prefix);
                     }
@@ -409,7 +430,7 @@ class DescriptorValidator
             }
 
             foreach ($type->routes as $slug => $url) {
-                foreach ($type->localizedRoutes[$slug] ?? [$url] as $one) {
+                foreach ($url->values() as $one) {
                     $check("$at.routes.$slug", $one);
                 }
             }
@@ -623,7 +644,7 @@ class DescriptorValidator
                 }
                 $slugs[$slug] = $page->key;
 
-                foreach ($page->localizedRoutes[$slug] ?? [$url] as $one) {
+                foreach ($url->values() as $one) {
                     if (! str_starts_with($one, '/')) {
                         $problems[] = "content_types.$page->key.routes.$slug: the URL must start with a slash.";
                     }
@@ -657,7 +678,7 @@ class DescriptorValidator
      */
     private function wildcards(Descriptor $descriptor, ContentType $type, array &$problems): void
     {
-        $names = $type->pathStructure->wildcards();
+        $names = $type->pathStructure->default->wildcards();
 
         if ($names === []) {
             return;
@@ -698,7 +719,7 @@ class DescriptorValidator
                 $problems[] = "$at: wildcard [$name] is not a declared content type.";
             } elseif ($target->pathCapability() === null) {
                 $problems[] = "$at: wildcard [$name] names a [$target->entityType] type, which has no path alias; only ".PathCapability::names().' types can be bound.';
-            } elseif ($target->pathStructure->wildcards() !== []) {
+            } elseif ($target->pathStructure->default->wildcards() !== []) {
                 $problems[] = "$at: wildcard [$name] names a type that has wildcard segments itself, so its Drupal path cannot be built from a bare value.";
             }
         }
@@ -724,7 +745,7 @@ class DescriptorValidator
 
             $groups[''][] = [$type, null];
 
-            foreach ($type->pathStructures as $language => $structure) {
+            foreach ($type->pathStructure->map as $language => $structure) {
                 if ($language !== $type->siteLanguage) {
                     $groups[$language][] = [$type, $language];
                 }
@@ -735,7 +756,7 @@ class DescriptorValidator
             $seen = [];
 
             foreach ($members as [$type, $language]) {
-                $structure = $type->pathStructureFor($language);
+                $structure = $type->pathStructure->for($language);
                 $shape = $structure->shape();
                 $at = "content_types.$type->key.path_structure".($language === null ? '' : ".$language");
 
@@ -759,22 +780,14 @@ class DescriptorValidator
     private function sameShape(Descriptor $descriptor, array &$problems): void
     {
         foreach ($descriptor->contentTypes as $type) {
-            $default = $type->pathStructure;
+            $default = $type->pathStructure->default;
 
-            foreach ($type->pathStructures as $language => $structure) {
-                if ($this->placeholders($structure) !== $this->placeholders($default)) {
+            foreach ($type->pathStructure->map as $language => $structure) {
+                if ($structure->placeholders() !== $default->placeholders()) {
                     $problems[] = "content_types.$type->key.path_structure.$language: [{$structure->routeUri()}] must have the same segment count and the same placeholders at the same positions as the default [{$default->routeUri()}]; only literal text may differ.";
                 }
             }
         }
-    }
-
-    /**
-     * @return list<?string> The placeholder at each position, null for a literal.
-     */
-    private function placeholders(PathStructure $structure): array
-    {
-        return array_map(fn (string $segment): ?string => preg_match('/^\{.+\}$/', $segment) === 1 ? $segment : null, $structure->segments);
     }
 
     /**

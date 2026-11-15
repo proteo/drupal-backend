@@ -56,7 +56,7 @@ final readonly class ItemPath
             return $alias;
         }
 
-        if ($this->type->internalIdSource() === null || $this->type->pathStructure->wildcards() !== []) {
+        if ($this->type->internalIdSource() === null || $this->type->pathStructure->default->wildcards() !== []) {
             throw $this->unaliased($resource);
         }
 
@@ -124,8 +124,8 @@ final readonly class ItemPath
     public function split(string $path, ?string $language = null): ?array
     {
         $alias = ltrim($path, '/');
-        $names = $this->type->pathStructure->wildcards();
-        $prefix = $this->type->aliasPrefixFor($language);
+        $names = $this->type->pathStructure->default->wildcards();
+        $prefix = $this->type->aliasPrefix->for($language);
 
         // A system path never carries the alias prefix.
         if ($prefix !== '' && ! self::isSystem($alias)) {
@@ -169,14 +169,14 @@ final readonly class ItemPath
     public function compose(array $wildcards, string $alias, ?string $language = null): string
     {
         $segments = [];
-        $prefix = $this->type->aliasPrefixFor($language);
+        $prefix = $this->type->aliasPrefix->for($language);
 
         // Drupal's own path is never under the alias prefix; wildcard values sit between the two.
         if ($prefix !== '' && ! self::isSystem($alias)) {
             $segments[] = $prefix;
         }
 
-        foreach ($this->type->pathStructure->wildcards() as $name) {
+        foreach ($this->type->pathStructure->default->wildcards() as $name) {
             $segments[] = $wildcards[$name] ?? throw new InvalidArgumentException("Missing value for wildcard [$name] of content type [{$this->type->key}].");
         }
 
@@ -211,7 +211,7 @@ final readonly class ItemPath
      */
     public function template(string $prefix): string
     {
-        $placeholders = array_map(fn (string $name): string => "<$name>", $this->type->pathStructure->wildcards());
+        $placeholders = array_map(fn (string $name): string => "<$name>", $this->type->pathStructure->default->wildcards());
 
         return '/'.implode('/', array_filter([$prefix, ...$placeholders, '<alias>'], fn (string $segment): bool => $segment !== ''));
     }
@@ -223,7 +223,7 @@ final readonly class ItemPath
      */
     private function assertFits(string $path, array $resource, ?string $language): void
     {
-        if ($this->type->pathStructure->wildcards() === [] || $this->fits($path, $language)) {
+        if ($this->type->pathStructure->default->wildcards() === [] || $this->fits($path, $language)) {
             return;
         }
 
@@ -232,8 +232,8 @@ final readonly class ItemPath
             'content_type' => $this->type->key,
             'resource' => $resource['type'] ?? null,
             'path' => $path,
-            'path_structure' => $this->type->pathStructureFor($language)->routeUri(),
-            'alias_prefix' => $this->type->aliasPrefixFor($language),
+            'path_structure' => $this->type->pathStructure->for($language)->routeUri(),
+            'alias_prefix' => $this->type->aliasPrefix->for($language),
         ]);
     }
 
@@ -244,13 +244,11 @@ final readonly class ItemPath
      */
     private function languageOf(array $resource): ?string
     {
-        if ($this->type->aliasPrefixes === [] && $this->type->pathStructures === []) {
+        if (! $this->type->aliasPrefix->isMap() && ! $this->type->pathStructure->isMap()) {
             return null;
         }
 
-        $langcode = $this->attributes($resource)['langcode'] ?? null;
-
-        return is_string($langcode) && $langcode !== '' ? strtolower($langcode) : $this->type->sourceLanguage;
+        return ContentLocale::served($resource) ?? $this->type->sourceLanguage;
     }
 
     /**

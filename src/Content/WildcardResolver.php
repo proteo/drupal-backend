@@ -21,12 +21,12 @@ use Proteo\DrupalBackend\Exceptions\DrupalNotFound;
 class WildcardResolver
 {
     /**
-     * @param  ItemLookup  $lookup  Fetches a bound entity by alias; the validator passes one with uncached clients.
+     * @param  LocalizedDrupal  $drupal  Fetches a bound entity by alias in its type's locale; the validator passes one with uncached clients.
      */
     public function __construct(
         private readonly Descriptor $descriptor,
         private readonly ContentMapper $content,
-        private readonly ItemLookup $lookup,
+        private readonly LocalizedDrupal $drupal,
     ) {}
 
     /**
@@ -40,7 +40,7 @@ class WildcardResolver
     {
         $bound = [];
 
-        foreach ($type->pathStructure->wildcards() as $name) {
+        foreach ($type->pathStructure->default->wildcards() as $name) {
             $value = $wildcards[$name] ?? throw new InvalidArgumentException("Missing value for wildcard [$name] of content type [$type->key].");
 
             $bound[$name] = $this->resolveOne($type, $name, $value, $document)['entity'];
@@ -63,7 +63,7 @@ class WildcardResolver
 
             return $included !== null
                 ? ['entity' => $included, 'via' => 'included']
-                : ['entity' => $this->fetch($name, $value, $document), 'via' => 'fetched'];
+                : ['entity' => $this->fetch($name, $value), 'via' => 'fetched'];
         } catch (DrupalNotFound|DrupalBadResponse $e) {
             Log::warning('Wildcard could not be resolved.', ['type' => $type->key, 'wildcard' => $name, 'value' => $value, 'exception' => $e::class]);
 
@@ -92,12 +92,10 @@ class WildcardResolver
         return count($matches) === 1 ? $this->content->map($name, reset($matches), $document) : null;
     }
 
-    private function fetch(string $name, string $value, JsonApiDocument $parent): Entity
+    private function fetch(string $name, string $value): Entity
     {
         $target = $this->descriptor->contentType($name);
-        $response = $this->lookup->byAlias($target, $value);
-        // A bound entity is fetched for the locale of the item it belongs to.
-        $this->content->fetchedFor($response->document, $this->content->localeOf($parent));
+        $response = $this->drupal->item($target, $value);
 
         return $this->content->entity($name, $response->data(), $response->document);
     }

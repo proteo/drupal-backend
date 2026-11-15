@@ -200,7 +200,7 @@ class ContentMapper
             $type->hasAlias() ? ItemPath::for($type)->read($resource) : null,
             $values,
             $extras = $this->extrasOf($document),
-            $this->servedLanguage($attributes),
+            ContentLocale::served($resource),
             $type->localized ? $this->localeOf($document) : null,
             $type->localized && is_array($attributes['translations'] ?? null) ? $attributes['translations'] : [],
         );
@@ -215,16 +215,6 @@ class ContentMapper
         }
 
         return $entity;
-    }
-
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
-    private function servedLanguage(array $attributes): ?string
-    {
-        $langcode = $attributes['langcode'] ?? null;
-
-        return is_string($langcode) && $langcode !== '' ? strtolower($langcode) : null;
     }
 
     private function extrasOf(JsonApiDocument $document): Extras

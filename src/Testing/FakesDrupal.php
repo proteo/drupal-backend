@@ -319,7 +319,7 @@ trait FakesDrupal
      */
     private function fakeAliasLanguage(ContentType $type, array $attributes): ?string
     {
-        return $type->localized && $type->aliasPrefixes !== [] ? ($this->fakedLocale ?? $type->sourceLanguage) : null;
+        return $type->localized && $type->aliasPrefix->isMap() ? ($this->fakedLocale ?? $type->sourceLanguage) : null;
     }
 
     /**
@@ -327,8 +327,8 @@ trait FakesDrupal
      */
     private function aliasIn(ContentType $type, string $path, string $from, string $to): string
     {
-        $old = $type->aliasPrefixFor($from);
-        $new = $type->aliasPrefixFor($to);
+        $old = $type->aliasPrefix->for($from);
+        $new = $type->aliasPrefix->for($to);
 
         if ($old === $new || $old === '' || ! str_starts_with($path, "/$old/")) {
             return $path;
@@ -343,7 +343,7 @@ trait FakesDrupal
 
         $internalId = $type->internalIdSource() === null ? null : $type->internalIdKey();
 
-        foreach (array_diff(array_keys($values), ['id', 'path', $internalId, ...$type->pathStructure->wildcards()], array_keys($type->fields)) as $unknown) {
+        foreach (array_diff(array_keys($values), ['id', 'path', $internalId, ...$type->pathStructure->default->wildcards()], array_keys($type->fields)) as $unknown) {
             throw new InvalidArgumentException("Content type [{$type->key}] has no field [$unknown].");
         }
         foreach (array_diff(array_keys($related), array_keys($type->relations)) as $unknown) {
@@ -354,7 +354,7 @@ trait FakesDrupal
         if ($type->hasAlias()) {
             // An explicit null fakes an unaliased item; raw attributes still win.
             // Wildcard values sit between the alias prefix and the alias, so a generated path always fits the structure.
-            $wildcards = collect($type->pathStructure->wildcards())->mapWithKeys(fn (string $name): array => [$name => (string) ($values[$name] ?? $name.'-'.$n)])->all();
+            $wildcards = collect($type->pathStructure->default->wildcards())->mapWithKeys(fn (string $name): array => [$name => (string) ($values[$name] ?? $name.'-'.$n)])->all();
             data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug, $this->fakeAliasLanguage($type, $attributes)), false);
         }
 

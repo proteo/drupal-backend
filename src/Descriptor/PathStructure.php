@@ -103,6 +103,16 @@ final readonly class PathStructure
     }
 
     /**
+     * The placeholder at each position, null for a literal; structures that differ in literal text only have the same.
+     *
+     * @return list<?string>
+     */
+    public function placeholders(): array
+    {
+        return array_map(fn (string $segment): ?string => preg_match(self::PLACEHOLDER, $segment) === 1 ? $segment : null, $this->segments);
+    }
+
+    /**
      * Sorts a more specific structure first: a literal ranks before a placeholder, position by position, and
      * a catch-all comes after everything else.
      */

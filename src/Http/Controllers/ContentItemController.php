@@ -29,7 +29,7 @@ class ContentItemController extends Controller
         $alias = (string) $request->route('alias');
 
         $wildcards = [];
-        foreach ($type->pathStructure->wildcards() as $name) {
+        foreach ($type->pathStructure->default->wildcards() as $name) {
             $value = (string) $request->route($name);
             // Checked before any Drupal request: the route only guarantees a single non-empty segment.
             abort_unless(preg_match('{^(?:'.$descriptor->routes->aliasPattern.')$}', $value) === 1, 404);

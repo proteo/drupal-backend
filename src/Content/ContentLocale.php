@@ -8,25 +8,58 @@ use Proteo\DrupalBackend\Descriptor\Descriptor;
 
 /**
  * The language content of a type is requested in, and what that means for a request: which fetch prefix it goes
- * through and the strict `filter[langcode]` every list of a localized type carries (ADR 0009).
+ * through and the strict `filter[langcode]` every list of a localized type carries (ADR 0009); and the language
+ * Drupal actually served a resource in.
  *
- * The request's locale (or the one fixed with `$fixed`) is read here and clamped to the site languages, else the
- * site default. A type that is not localized has none: it is requested as it always was.
+ * The active locale (or the one fixed with `$fixed`) is read here, and only here for content, and clamped to the site
+ * languages, else the site default. A type that is not localized has none: it is requested as it always was.
  */
 final readonly class ContentLocale
 {
     public function __construct(private Descriptor $descriptor, private ?string $fixed = null) {}
 
-    public function for(ContentType $type): ?string
+    /**
+     * The active locale clamped to the site languages, else the site default; null when the site is not localized.
+     */
+    public function active(): ?string
     {
-        if (! $type->localized) {
+        $site = $this->descriptor->localization;
+
+        if (! $site->enabled) {
             return null;
         }
 
-        $site = $this->descriptor->localization;
         $locale = strtolower($this->fixed ?? app()->getLocale());
 
         return $site->has($locale) ? $locale : (string) $site->defaultLanguage;
+    }
+
+    public function for(ContentType $type): ?string
+    {
+        return $type->localized ? $this->active() : null;
+    }
+
+    /**
+     * The language Drupal served a resource in, as its `langcode` names it; null when it carries none.
+     *
+     * @param  array<string, mixed>  $resource
+     */
+    public static function served(array $resource): ?string
+    {
+        $langcode = is_array($resource['attributes'] ?? null) ? ($resource['attributes']['langcode'] ?? null) : null;
+
+        return is_string($langcode) && $langcode !== '' ? strtolower($langcode) : null;
+    }
+
+    /**
+     * The language a resource of a localized type is in: the one it was served in, else its Source's default
+     * (a resource without `langcode`); null for a type that is not localized.
+     *
+     * @param  array<string, mixed>  $resource
+     */
+    public static function languageOf(ContentType $type, array $resource): ?string
+    {
+        return $type->localized ? (self::served($resource) ?? $type->sourceLanguage) : null;
     }
 
     /**

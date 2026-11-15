@@ -78,7 +78,7 @@ trait DescriptorSmokeTests
                 ->assertOk()
                 ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->type === $type->key);
 
-            foreach ($type->pathStructure->wildcards() as $name) {
+            foreach ($type->pathStructure->default->wildcards() as $name) {
                 $response->assertViewHas($name, fn (mixed $bound): bool => $bound instanceof Entity && $bound->type === $name);
             }
         }
@@ -88,7 +88,7 @@ trait DescriptorSmokeTests
     {
         $types = array_filter(
             $this->drupalDescriptor()->contentTypes,
-            fn (ContentType $type): bool => $type->served && Route::has($type->key) && $type->pathStructure->wildcards() !== [],
+            fn (ContentType $type): bool => $type->served && Route::has($type->key) && $type->pathStructure->default->wildcards() !== [],
         );
         $this->skipWhen($types === [], 'No content type has wildcard segments.');
 
@@ -116,7 +116,7 @@ trait DescriptorSmokeTests
         $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'), $language);
         $bound = [];
 
-        foreach ($type->pathStructure->wildcards() as $name) {
+        foreach ($type->pathStructure->default->wildcards() as $name) {
             $target = $this->drupalDescriptor()->contentType($name);
             $bound[$name] = $this->fakeEntity($name, ['path' => $target->itemPath()->compose([], $parts['wildcards'][$name])]);
         }
@@ -207,19 +207,19 @@ trait DescriptorSmokeTests
     {
         $types = array_filter(
             $this->localizedItemTypes(),
-            fn (ContentType $type): bool => array_any($this->nonDefaultLanguages($type), fn (string $locale): bool => $type->pathStructureFor($locale)->routeUri() !== $type->pathStructure->routeUri()),
+            fn (ContentType $type): bool => array_any($this->nonDefaultLanguages($type), fn (string $locale): bool => $type->pathStructure->for($locale)->routeUri() !== $type->pathStructure->default->routeUri()),
         );
         $this->skipWhen($types === [], 'No localized content type gives a language a path structure of its own.');
 
         foreach ($this->localizedItems($types) as [$type, $locale, $entity]) {
-            if ($type->pathStructureFor($locale)->routeUri() === $type->pathStructure->routeUri()) {
+            if ($type->pathStructure->for($locale)->routeUri() === $type->pathStructure->default->routeUri()) {
                 continue;
             }
 
             $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity, $locale));
             $parts = $type->itemPath()->split((string) data_get($entity[0]['attributes'], $type->pathSource ?? 'path'), $locale);
 
-            $this->get('/'.$locale.'/'.$type->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]))->assertNotFound();
+            $this->get('/'.$locale.'/'.$type->pathStructure->default->fill([...$parts['wildcards'], 'alias' => $parts['alias']]))->assertNotFound();
         }
     }
 

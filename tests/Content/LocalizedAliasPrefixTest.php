@@ -9,7 +9,6 @@ use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\EntityFactory;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
-use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 use Proteo\DrupalBackend\Testing\FakesDrupal;
 use Proteo\DrupalBackend\Tests\Descriptor\DescriptorTestCase;
 
@@ -41,7 +40,7 @@ class LocalizedAliasPrefixTest extends DescriptorTestCase
     {
         $type = $this->build(['en' => 'author', 'es' => 'autor', 'pt-br' => 'autor']);
 
-        $this->assertSame('author', $type->aliasPrefix);
+        $this->assertSame('author', $type->aliasPrefix->default);
         $this->assertSame('/autor/jorge', $type->itemPath()->compose([], 'jorge', 'es'));
         $this->assertSame('/author/jorge', $type->itemPath()->compose([], 'jorge', 'en'));
         $this->assertSame('/author/jorge', $type->itemPath()->compose([], 'jorge'));
@@ -52,7 +51,7 @@ class LocalizedAliasPrefixTest extends DescriptorTestCase
     {
         $type = $this->build(['en' => 'author', 'es' => 'autor']);
 
-        $this->assertSame('author', $type->aliasPrefixFor('pt-br'));
+        $this->assertSame('author', $type->aliasPrefix->for('pt-br'));
     }
 
     public function test_a_translated_alias_gets_the_public_url_of_its_language(): void
@@ -93,26 +92,30 @@ class LocalizedAliasPrefixTest extends DescriptorTestCase
 
     public function test_a_map_needs_a_localized_type(): void
     {
-        $this->expectException(InvalidDescriptor::class);
-        $this->expectExceptionMessage('alias_prefix');
-
-        $this->build(['en' => 'author'], false);
+        $this->assertProblem('content_types.talk.alias_prefix: a map of languages needs a localized content type', ['en' => 'author'], false);
     }
 
     public function test_a_map_must_name_the_default_language(): void
     {
-        $this->expectException(InvalidDescriptor::class);
-        $this->expectExceptionMessage('default language [en]');
-
-        $this->build(['es' => 'autor']);
+        $this->assertProblem("content_types.talk.alias_prefix: the map must include the site's default language [en]", ['es' => 'autor']);
     }
 
     public function test_a_map_cannot_name_a_language_the_type_is_not_served_in(): void
     {
-        $this->expectException(InvalidDescriptor::class);
-        $this->expectExceptionMessage('[fr]');
+        $this->assertProblem('content_types.talk.alias_prefix.fr: [fr] is not a language this content type is served in', ['en' => 'author', 'fr' => 'auteur']);
+    }
 
-        $this->build(['en' => 'author', 'fr' => 'auteur']);
+    /**
+     * @param  array<string, string>  $prefix
+     */
+    private function assertProblem(string $needle, array $prefix, bool $localized = true): void
+    {
+        $problems = $this->problems(array_replace_recursive($this->fixture('conference'), [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
+            'content_types' => ['talk' => ['localization' => $localized, 'alias_prefix' => $prefix]],
+        ]));
+
+        $this->assertNotEmpty(array_filter($problems, fn (string $problem): bool => str_contains($problem, $needle)), "No problem mentions [$needle]. Got:\n".implode("\n", $problems));
     }
 
     public function test_a_language_prefix_equal_to_a_language_code_still_collides(): void
@@ -138,5 +141,26 @@ class LocalizedAliasPrefixTest extends DescriptorTestCase
         $this->assertSame('/autor/jorge', $entity->path);
         $this->assertSame('http://localhost/es/talk/jorge', $entity->url());
         $this->assertSame('/autor/jorge', $type->itemPath()->compose([], 'jorge', 'es'));
+    }
+
+    public function test_a_bound_entity_is_looked_up_under_its_prefix_in_the_requested_language(): void
+    {
+        $this->descriptor = $this->descriptor(array_replace_recursive($this->fixture('blog'), [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es'], 'default_language' => 'en'],
+            'content_types' => [
+                'post' => ['localization' => true],
+                'topic' => ['localization' => true, 'alias_prefix' => ['en' => 'topics', 'es' => 'temas']],
+            ],
+        ]));
+        $this->app['config']->set('drupal.cache.enabled', false);
+        $this->fakeLocale('es');
+        $topic = $this->fakeEntity('topic', ['name' => 'Activismo'], attributes: ['path' => '/temas/activismo']);
+        $this->fakeRouter($this->fakeEntity('post', attributes: ['path' => '/activismo/hola']), $topic);
+
+        $mapper = new ContentMapper($this->descriptor, new EntityFactory($this->descriptor), 'https://app.test');
+        $post = (new ContentFetcher(new DrupalManager($this->descriptor), $this->descriptor, $mapper))->item('post', 'hola', ['topic' => 'activismo']);
+
+        $this->assertSame($topic[0]['id'], $post->bound('topic')->id);
+        $this->assertFalse($post->bound('topic')->isForeign());
     }
 }

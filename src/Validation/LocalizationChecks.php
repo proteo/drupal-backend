@@ -5,6 +5,8 @@ namespace Proteo\DrupalBackend\Validation;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
+use Proteo\DrupalBackend\Content\ContentLocale;
+use Proteo\DrupalBackend\Content\Translations;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Source;
@@ -168,7 +170,7 @@ final class LocalizationChecks
             return [new CheckResult(CheckStatus::Fail, $type->key, $check, $expected, 'missing '.implode(' and ', array_keys(array_diff_key(['langcode' => 1, 'translations' => 1], $attributes))), $hint)];
         }
 
-        $listed = $this->listed($attributes['translations']);
+        $listed = Translations::from($attributes['translations'])->codes();
 
         $existsIn = [$code];
 
@@ -186,22 +188,6 @@ final class LocalizationChecks
     }
 
     /**
-     * The language codes a `translations` attribute names, whether it is keyed by code or lists them.
-     *
-     * @return list<string>
-     */
-    private function listed(mixed $translations): array
-    {
-        $codes = [];
-
-        foreach ((array) $translations as $key => $value) {
-            $codes[] = strtolower((string) (is_string($key) ? $key : (is_array($value) ? ($value['langcode'] ?? '') : $value)));
-        }
-
-        return $codes;
-    }
-
-    /**
      * Whether Drupal answers the item in the language under that language's prefix.
      */
     private function servedIn(Source $source, ContentType $type, string $id, string $code): bool
@@ -216,7 +202,7 @@ final class LocalizationChecks
             return false;
         }
 
-        return strtolower((string) ($resource['attributes']['langcode'] ?? '')) === $code;
+        return ContentLocale::served($resource) === $code;
     }
 
     /**

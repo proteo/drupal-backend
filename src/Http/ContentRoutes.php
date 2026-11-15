@@ -77,7 +77,7 @@ class ContentRoutes
         // literals before those with parameters, and a catch-all `{alias}` structure (which matches anything)
         // comes last, whatever order the descriptor uses.
         $items = $types;
-        uasort($items, fn (ContentType $a, ContentType $b): int => $a->pathStructureFor($locale)->specificity() <=> $b->pathStructureFor($locale)->specificity());
+        uasort($items, fn (ContentType $a, ContentType $b): int => $a->pathStructure->for($locale)->specificity() <=> $b->pathStructure->for($locale)->specificity());
 
         // The locale is a route default, so SetContentLocale needs no URL parsing. The default set carries the
         // site default only when the site is localized, so a site without `localization` registers what it always did.
@@ -89,8 +89,7 @@ class ContentRoutes
             ->group(function () use ($types, $items, $pages, $routes, $locale, $names, $excluded, $localeDefault): void {
                 foreach ($pages as $type) {
                     foreach ($type->routes as $slug => $url) {
-                        // A per-locale map resolves per locale; a plain string is the same URL in every locale.
-                        $this->localeDefault($this->router->get($locale === null ? $url : ($type->localizedRoutes[$slug][$locale] ?? $url), ContentPageController::class), $localeDefault)
+                        $this->localeDefault($this->router->get($url->for($locale), ContentPageController::class), $localeDefault)
                             ->defaults('contentType', $type->key)
                             ->defaults('slug', (string) $slug)
                             ->name($names.'page.'.$slug);
@@ -106,7 +105,7 @@ class ContentRoutes
                 }
 
                 foreach ($items as $type) {
-                    $structure = $type->pathStructureFor($locale);
+                    $structure = $type->pathStructure->for($locale);
                     $route = $this->localeDefault($this->router->get($structure->routeUri(), ContentItemController::class), $localeDefault)
                         ->defaults('contentType', $type->key)
                         // Wildcard types have no system-path variant: no redirect, and an item without alias is a bad response.

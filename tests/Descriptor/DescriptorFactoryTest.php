@@ -42,8 +42,8 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $track = $descriptor->contentType('track');
         $this->assertSame('taxonomy_term--tracks', $track->resourceType());
         $this->assertSame('taxonomy_term/track', $track->collectionPath);
-        $this->assertSame('track/{alias}', $track->pathStructure->routeUri());
-        $this->assertSame('track', $track->aliasPrefix);
+        $this->assertSame('track/{alias}', $track->pathStructure->default->routeUri());
+        $this->assertSame('track', $track->aliasPrefix->default);
         $this->assertFalse($track->hasListing());
         $this->assertSame('default', $track->source);
 
@@ -56,8 +56,8 @@ class DescriptorFactoryTest extends DescriptorTestCase
     {
         $talk = $this->descriptor($this->fixture('conference'))->contentType('talk');
 
-        $this->assertSame('', $talk->aliasPrefix);
-        $this->assertSame('talk/{alias}', $talk->pathStructure->routeUri());
+        $this->assertSame('', $talk->aliasPrefix->default);
+        $this->assertSame('talk/{alias}', $talk->pathStructure->default->routeUri());
     }
 
     public function test_a_primary_is_searchable_and_a_reference_is_optional_by_default(): void
@@ -77,7 +77,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
 
         $this->assertSame(['topic', 'track', 'slides', 'resource'], array_keys($descriptor->ofRole(Role::Facet)));
         $this->assertSame(['page'], array_keys($descriptor->ofRole(Role::Page)));
-        $this->assertSame(['about' => '/about'], $descriptor->contentType('page')->routes);
+        $this->assertSame('/about', $descriptor->contentType('page')->routes['about']->default);
     }
 
     public function test_the_source_is_normalised_and_inherits_the_default_for_content_types(): void
@@ -345,7 +345,7 @@ class DescriptorFactoryTest extends DescriptorTestCase
         $config = $this->fixture('conference');
         unset($config['content_types']['track']['path_structure']);
 
-        $this->assertSame('track/{alias}', $this->descriptor($config)->contentType('track')->pathStructure->routeUri());
+        $this->assertSame('track/{alias}', $this->descriptor($config)->contentType('track')->pathStructure->default->routeUri());
     }
 
     /**

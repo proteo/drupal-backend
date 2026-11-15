@@ -25,7 +25,7 @@ class ContentFetcher
 
     private const int OPTIONS_CAP = 200;
 
-    private ?ItemLookup $lookup = null;
+    private ?LocalizedDrupal $localized = null;
 
     private ?WildcardResolver $resolver = null;
 
@@ -45,8 +45,7 @@ class ContentFetcher
     public function forLocale(string $locale): static
     {
         $fetcher = clone $this;
-        // The lookup and resolver hold closures bound to this instance.
-        $fetcher->lookup = $fetcher->resolver = null;
+        $fetcher->localized = $fetcher->resolver = null;
         $fetcher->locale = $locale;
 
         return $fetcher;
@@ -62,14 +61,13 @@ class ContentFetcher
     public function item(string $contentType, string $alias, array $wildcards = []): Entity
     {
         $type = $this->descriptor->contentType($contentType);
-        $locale = $this->localeFor($type);
-        $response = $this->lookup()->byAlias($type, $alias, $wildcards, $locale);
-        $this->content->fetchedFor($response->document, $locale);
+        $locale = $this->localized()->locale->for($type);
+        $response = $this->localized()->item($type, $alias, $wildcards);
 
         // Drupal serves another translation rather than refusing; an item not in the locale does not exist there.
-        $served = $response->data()['attributes']['langcode'] ?? null;
+        $served = ContentLocale::served($response->data());
 
-        if ($locale !== null && is_string($served) && strtolower($served) !== $locale) {
+        if ($locale !== null && $served !== null && $served !== $locale) {
             throw new DrupalNotFound(['reason' => 'not translated', 'locale' => $locale, 'langcode' => $served]);
         }
 
@@ -78,14 +76,21 @@ class ContentFetcher
         return $this->content->entity($contentType, $response->data(), $response->document, $bound);
     }
 
-    private function lookup(): ItemLookup
+    /**
+     * Fetches in the request's locale, or the one forLocale() fixed, as ContentLocale clamps it.
+     */
+    private function localized(): LocalizedDrupal
     {
-        return $this->lookup ??= new ItemLookup($this->drupalFor(...));
+        return $this->localized ??= new LocalizedDrupal(
+            fn (ContentType $type, string $prefix): CachedDrupal => $this->drupal->source($type->source, $prefix),
+            $this->content,
+            new ContentLocale($this->descriptor, $this->locale),
+        );
     }
 
     private function wildcards(): WildcardResolver
     {
-        return $this->resolver ??= new WildcardResolver($this->descriptor, $this->content, $this->lookup());
+        return $this->resolver ??= new WildcardResolver($this->descriptor, $this->content, $this->localized());
     }
 
     /**
@@ -103,8 +108,8 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
         $limit ??= $type->perPage ?? throw new LogicException("Content type [$contentType] declares no listing.per_page.");
 
-        // Lists are strict: a foreign entity is never shown, and counts and pages stay exact.
-        $query = ['sort' => $type->defaultSort] + $type->conditionQuery() + $this->contentLocale()->filter($type);
+        // Lists are strict (LocalizedDrupal adds the language filter): counts and pages stay exact.
+        $query = ['sort' => $type->defaultSort] + $type->conditionQuery();
 
         if ($relation !== null) {
             $narrow = $type->relations[$relation] ?? null;
@@ -118,8 +123,7 @@ class ContentFetcher
 
         $query += $type->includeQuery('listing');
 
-        $response = $this->drupalFor($type)->collection($type->collectionPath, $query, $limit, $limit * (max(1, $page) - 1));
-        $this->content->fetchedFor($response->document, $this->localeFor($type));
+        $response = $this->localized()->collection($type, $query, $limit, $limit * (max(1, $page) - 1));
 
         $visible = array_filter($response->data(), fn (array $item): bool => $type->isVisible($item));
 
@@ -138,12 +142,10 @@ class ContentFetcher
     {
         $type = $this->descriptor->contentType($contentType);
         $field = $type->titleAttribute ?? throw new LogicException("Content type [$contentType] declares no search.title_attribute.");
-        $drupal = $this->drupalFor($type);
         $options = [];
-        $strict = $this->contentLocale()->filter($type);
 
         for ($page = 0; count($options) < self::OPTIONS_CAP; $page++) {
-            $response = $drupal->collection($type->collectionPath, ['sort' => $field] + $type->conditionQuery() + $strict, self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
+            $response = $this->localized()->collection($type, ['sort' => $field] + $type->conditionQuery(), self::OPTIONS_PER_PAGE, self::OPTIONS_PER_PAGE * $page);
 
             foreach ($response->data() as $item) {
                 $id = $item['id'] ?? null;
@@ -182,7 +184,7 @@ class ContentFetcher
         $type = $this->descriptor->contentType($contentType);
 
         try {
-            $response = $this->drupalFor($type)->item($type->collectionPath, $uuid);
+            $response = $this->localized()->find($type, $uuid);
         } catch (DrupalNotFound) {
             return null;
         } catch (DrupalUnavailable|DrupalBadResponse $e) {
@@ -191,27 +193,7 @@ class ContentFetcher
             return null;
         }
 
-        $this->content->fetchedFor($response->document, $this->localeFor($type));
-
         // A malformed Reference is dropped and logged by the mapper.
         return $this->content->entityOrNull($contentType, $response->data(), $response->document);
-    }
-
-    /**
-     * The request's locale, or the one forLocale() fixed, as ContentLocale clamps it; null for a type that is not localized.
-     */
-    private function localeFor(ContentType $type): ?string
-    {
-        return $this->contentLocale()->for($type);
-    }
-
-    private function contentLocale(): ContentLocale
-    {
-        return new ContentLocale($this->descriptor, $this->locale);
-    }
-
-    private function drupalFor(ContentType $type): CachedDrupal
-    {
-        return $this->drupal->source($type->source, $this->contentLocale()->prefix($type));
     }
 }

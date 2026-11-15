@@ -23,8 +23,9 @@ final readonly class ContentType
      * @param  array<string, int>  $termFields  Own fields matched by a typed term, with weights.
      * @param  array<string, int>  $relatedTermFields  Related paths matched by a typed term, with weights.
      * @param  array<string, string>  $referencedBy  Content type key to the field holding this type's UUID.
-     * @param  array<string, string>  $routes  Page slug to URL; for a slug with a per-locale map, the site default language's URL.
-     * @param  array<string, array<string, string>>  $localizedRoutes  Page slug to its per-locale URLs, for the slugs declared as a map.
+     * @param  PerLanguage<PathStructure>  $pathStructure  The public path structure, per language on a localized type.
+     * @param  PerLanguage<string>  $aliasPrefix  The prefix Drupal's aliases carry, per language on a localized type.
+     * @param  array<string, PerLanguage<string>>  $routes  A Page's slug to its URL, per language on a localized type.
      * @param  array{item?: string, index?: string}  $views
      * @param  array<string, string>  $dottedIncludes  Dotted include entries (`documents.file`) to their expanded path.
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
@@ -37,8 +38,6 @@ final readonly class ContentType
      * @param  list<string>  $languages  The languages a localized type is served in (its Source's); empty otherwise.
      * @param  string  $siteLanguage  The site's default language, the one URLs leave unprefixed; meaningful for a localized type.
      * @param  string  $sourceLanguage  The language of a resource that carries no `langcode`: its Source's default.
-     * @param  array<string, string>  $aliasPrefixes  Language code to alias prefix, when `alias_prefix` is a per-language map; `aliasPrefix` is the site default's.
-     * @param  array<string, PathStructure>  $pathStructures  Language code to path structure, when `path_structure` is a per-language map; `pathStructure` is the site default's.
      */
     public function __construct(
         public string $key,
@@ -47,8 +46,8 @@ final readonly class ContentType
         public string $entityType,
         public string $bundle,
         public string $collectionPath,
-        public PathStructure $pathStructure,
-        public string $aliasPrefix,
+        public PerLanguage $pathStructure,
+        public PerLanguage $aliasPrefix,
         public ?string $listingPath = null,
         public array $fields = [],
         public array $relations = [],
@@ -75,31 +74,10 @@ final readonly class ContentType
         public array $internalIdSources = [],
         public bool $localized = false,
         public bool $localizationFlag = false,
-        public array $localizedRoutes = [],
         public array $languages = [],
         public string $siteLanguage = 'en',
         public string $sourceLanguage = 'en',
-        public array $aliasPrefixes = [],
-        public array $pathStructures = [],
     ) {}
-
-    /**
-     * The prefix Drupal's aliases of this type carry in a language: the language's entry of a per-language
-     * `alias_prefix`, else the default one (the whole answer for a type that is not localized).
-     */
-    public function aliasPrefixFor(?string $language = null): string
-    {
-        return $language === null ? $this->aliasPrefix : ($this->aliasPrefixes[$language] ?? $this->aliasPrefix);
-    }
-
-    /**
-     * The public path structure of a language: its entry of a per-language `path_structure`, else the default one
-     * (the whole answer for a type that is not localized).
-     */
-    public function pathStructureFor(?string $language = null): PathStructure
-    {
-        return $language === null ? $this->pathStructure : ($this->pathStructures[$language] ?? $this->pathStructure);
-    }
 
     /**
      * JSON:API resource name, e.g. "node--talk".
@@ -295,7 +273,7 @@ final readonly class ContentType
      */
     public function url(string $path, ?string $language = null): string
     {
-        $structure = $this->pathStructureFor($language);
+        $structure = $this->pathStructure->for($language);
 
         $parts = $this->itemPath()->split($path, $language)
             ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$structure->routeUri()}] of content type [{$this->key}].");

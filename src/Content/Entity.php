@@ -153,7 +153,7 @@ readonly class Entity
         $urls = [];
         $self = $this->language();
 
-        foreach ([$self => $this->path] + $this->translationPaths() as $code => $path) {
+        foreach ([$self => $this->path] + Translations::from($this->translations)->paths() as $code => $path) {
             try {
                 $urls[$code] = $this->contentType->url($path, $code);
             } catch (\InvalidArgumentException) {
@@ -170,30 +170,6 @@ readonly class Entity
         }
 
         return $alternates;
-    }
-
-    /**
-     * @return array<string, string> Language code to the path without Drupal's language prefix.
-     */
-    private function translationPaths(): array
-    {
-        $paths = [];
-
-        foreach ($this->translations as $code => $translation) {
-            $code = strtolower((string) $code);
-            $path = is_array($translation) ? ($translation['path'] ?? null) : $translation;
-
-            if (is_string($path) && $path !== '') {
-                $paths[$code] = $this->withoutPrefix('/'.ltrim($path, '/'), $code);
-            }
-        }
-
-        return $paths;
-    }
-
-    private function withoutPrefix(string $path, string $code): string
-    {
-        return strtolower($path) === "/$code" ? '/' : (str_starts_with(strtolower($path), "/$code/") ? substr($path, strlen($code) + 1) : $path);
     }
 
     public function __get(string $name): mixed
@@ -228,7 +204,7 @@ readonly class Entity
 
     private function isWildcard(string $name): bool
     {
-        return in_array($name, $this->contentType->pathStructure->wildcards(), true);
+        return in_array($name, $this->contentType->pathStructure->default->wildcards(), true);
     }
 
     private function declares(string $name): bool

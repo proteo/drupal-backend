@@ -287,17 +287,17 @@ class ContractGenerator
     private function wildcardLines(ContentType $type): array
     {
         $lines = [];
-        $names = $type->pathStructure->wildcards();
+        $names = $type->pathStructure->default->wildcards();
 
         if ($names !== []) {
             $itemPath = $type->itemPath();
-            $structure = $type->pathStructure->routeUri();
+            $structure = $type->pathStructure->default->routeUri();
 
-            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `{$itemPath->template('<alias_prefix>')}` (here `{$itemPath->template($type->aliasPrefix)}`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.".($type->pathStructures === [] ? '' : ' The public structure may differ per language; Drupal only needs the alias prefix and the wildcard values.');
+            $lines[] = "- [ ] Path structure `$structure`: item aliases must be `{$itemPath->template('<alias_prefix>')}` (here `{$itemPath->template($type->aliasPrefix->default)}`). Each wildcard names a content type; its item must exist at `/<that type's alias_prefix>/<value>`, or the request is a 404.".(! $type->pathStructure->isMap() ? '' : ' The public structure may differ per language; Drupal only needs the alias prefix and the wildcard values.');
         }
 
         foreach ($this->descriptor->contentTypes as $binder) {
-            if (in_array($type->key, $binder->pathStructure->wildcards(), true)) {
+            if (in_array($type->key, $binder->pathStructure->default->wildcards(), true)) {
                 $lines[] = "- [ ] Bound by `$binder->key` through `{{$type->key}}`: the item for each value used in a `$binder->key` path must exist at `/<alias_prefix>/<value>`. A title that slugs to the value lets the item be reused from the include; otherwise it is fetched.";
             }
         }

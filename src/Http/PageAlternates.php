@@ -5,6 +5,7 @@ namespace Proteo\DrupalBackend\Http;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Proteo\DrupalBackend\Content\Alternate;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 
@@ -61,7 +62,7 @@ class PageAlternates
 
         $parameters = array_intersect_key($route->parameters(), array_flip($route->parameterNames()));
         $query = array_diff_key($this->request->query(), ['page' => true]);
-        $active = $site->has($locale = strtolower(app()->getLocale())) ? $locale : (string) $site->defaultLanguage;
+        $active = (new ContentLocale($this->descriptor))->active();
 
         $alternates = [];
 

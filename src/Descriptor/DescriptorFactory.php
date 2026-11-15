@@ -3,6 +3,7 @@
 namespace Proteo\DrupalBackend\Descriptor;
 
 use BackedEnum;
+use Closure;
 
 /**
  * Turns the descriptor array into typed objects and applies the code defaults.
@@ -137,84 +138,34 @@ class DescriptorFactory
     }
 
     /**
-     * @return list<string>
-     */
-    /**
-     * The Drupal alias prefix: one string, or for a localized type a map of language code to the prefix Drupal's
-     * aliases carry in that language (`['en' => 'author', 'es' => 'autor']`). A map names the site's default
-     * language and only languages the type is served in; a language it leaves out uses the default's prefix.
+     * A key that may vary by language (`alias_prefix`, `path_structure`, a Page route): one value, or a map of
+     * language code to value (`['en' => 'tag/{alias}', 'es' => 'etiqueta/{alias}']`). Only the shape is checked
+     * here; whether the map fits the type is the validator's.
      *
-     * @param  list<string>  $languages  The languages the type is served in.
-     * @return array{0: string, 1: array<string, string>} The default language's prefix, and the per-language map ([] for a string).
-     */
-    private function aliasPrefix(mixed $value, bool $localized, array $languages, string $default, string $at): array
-    {
-        if (! is_array($value)) {
-            return [trim((string) $value, '/'), []];
-        }
-
-        if (! $localized) {
-            throw InvalidDescriptor::because($at, 'a map of languages needs a localized content type; give a single prefix string');
-        }
-
-        $map = [];
-        foreach ($value as $code => $prefix) {
-            $code = $this->languageCode((string) $code, $at) ?? throw InvalidDescriptor::because($at, 'language codes must be non-empty strings');
-
-            if (! in_array($code, $languages, true)) {
-                throw InvalidDescriptor::because("$at.$code", "[$code] is not a language this content type is served in (".implode(', ', $languages).')');
-            }
-            if (! is_string($prefix)) {
-                throw InvalidDescriptor::because("$at.$code", 'a prefix string is required (empty for none)');
-            }
-
-            $map[$code] = trim($prefix, '/');
-        }
-
-        if (! array_key_exists($default, $map)) {
-            throw InvalidDescriptor::because($at, "the map must include the site's default language [$default]");
-        }
-
-        return [$map[$default], $map];
-    }
-
-    /**
-     * The public path structure: one string, or for a localized type a map of language code to the structure that
-     * language is served at (`['en' => 'tag/{alias}', 'es' => 'etiqueta/{alias}']`). A map names the site's default
-     * language and only languages the type is served in; a language it leaves out uses the default's structure.
-     * Whether the entries share one shape is checked by the validator.
+     * @template V
      *
-     * @param  list<string>  $languages  The languages the type is served in.
-     * @return array{0: PathStructure, 1: array<string, PathStructure>} The default language's structure, and the per-language map ([] for a string).
+     * @param  Closure(mixed, string): V  $one  Parses one value, given where it sits.
+     * @return PerLanguage<V>
      */
-    private function pathStructure(mixed $value, bool $localized, array $languages, string $default, string $at): array
+    private function perLanguage(mixed $value, Closure $one, LocalizationConfig $site, string $at): PerLanguage
     {
         if (! is_array($value) || array_is_list($value)) {
-            return [PathStructure::parse($value, $at), []];
-        }
-
-        if (! $localized) {
-            throw InvalidDescriptor::because($at, 'a map of languages needs a localized content type; give a single path structure string');
+            return new PerLanguage($one($value, $at));
         }
 
         $map = [];
-        foreach ($value as $code => $structure) {
+        foreach ($value as $code => $entry) {
             $code = $this->languageCode((string) $code, $at) ?? throw InvalidDescriptor::because($at, 'language codes must be non-empty strings');
-
-            if (! in_array($code, $languages, true)) {
-                throw InvalidDescriptor::because("$at.$code", "[$code] is not a language this content type is served in (".implode(', ', $languages).')');
-            }
-
-            $map[$code] = PathStructure::parse($structure, "$at.$code");
+            $map[$code] = $one($entry, "$at.$code");
         }
 
-        if (! array_key_exists($default, $map)) {
-            throw InvalidDescriptor::because($at, "the map must include the site's default language [$default]");
-        }
-
-        return [$map[$default], $map];
+        // The validator reports a map without the site default; until then the first entry stands in.
+        return new PerLanguage($map[$site->defaultLanguage ?? ''] ?? reset($map), $map);
     }
 
+    /**
+     * @return list<string>
+     */
     private function languageCodes(mixed $value, string $at): array
     {
         if (! is_array($value)) {
@@ -345,11 +296,18 @@ class DescriptorFactory
         $sourceName = (string) ($data['source'] ?? $defaultSource);
         $flag = (bool) ($data['localization'] ?? false);
         $localized = $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false);
-        [$aliasPrefix, $aliasPrefixes] = $this->aliasPrefix($data['alias_prefix'] ?? $key, $localized, $sources[$sourceName]->localization->languages ?? [], (string) $site->defaultLanguage, "$at.alias_prefix");
+        $aliasPrefix = $this->perLanguage($data['alias_prefix'] ?? $key, fn (mixed $prefix, string $at): string => is_scalar($prefix)
+            ? trim((string) $prefix, '/')
+            : throw InvalidDescriptor::because($at, 'a prefix string is required (empty for none)'), $site, "$at.alias_prefix");
         $pathStructure = isset($data['path_structure'])
-            ? $this->pathStructure($data['path_structure'], $localized, $sources[$sourceName]->localization->languages ?? [], (string) $site->defaultLanguage, "$at.path_structure")
-            : [PathStructure::default($key), []];
-        [$routes, $localizedRoutes] = $this->pageRoutes($this->map($data, 'routes'), $site, "$at.routes");
+            ? $this->perLanguage($data['path_structure'], PathStructure::parse(...), $site, "$at.path_structure")
+            : new PerLanguage(PathStructure::default($key));
+        $routes = [];
+        foreach ($this->map($data, 'routes') as $slug => $route) {
+            $routes[(string) $slug] = $this->perLanguage($route, fn (mixed $url, string $at): string => is_scalar($url)
+                ? (string) $url
+                : throw InvalidDescriptor::because($at, 'a URL, or a map of language code to URL, is required'), $site, "$at.routes.$slug");
+        }
 
         $fields = [];
         $reserved = [];
@@ -391,10 +349,8 @@ class DescriptorFactory
             collectionPath: isset($data['collection_path']) && trim((string) $data['collection_path'], '/') !== ''
                 ? trim((string) $data['collection_path'], '/')
                 : $entityType.'/'.$bundle,
-            pathStructure: $pathStructure[0],
-            pathStructures: $pathStructure[1],
+            pathStructure: $pathStructure,
             aliasPrefix: $aliasPrefix,
-            aliasPrefixes: $aliasPrefixes,
             listingPath: isset($listing['path']) ? '/'.trim((string) $listing['path'], '/') : null,
             fields: $fields,
             relations: $relations,
@@ -422,47 +378,11 @@ class DescriptorFactory
             internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
             localized: $localized,
             localizationFlag: $flag,
-            localizedRoutes: $localizedRoutes,
             languages: $localized ? $sources[$sourceName]->localization->languages : [],
             siteLanguage: (string) $site->defaultLanguage,
             sourceLanguage: ($sources[$sourceName] ?? null)?->localization->defaultLanguage ?? $site->defaultLanguage ?? 'en',
             served: $role !== Role::Page && $role !== Role::Reference && (PathCapability::tryFrom($entityType) !== null || isset($data['path_structure']) || isset($listing['path'])),
         );
-    }
-
-    /**
-     * A Page's `routes`: a slug maps to one URL, or to a URL per language.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array{array<string, string>, array<string, array<string, string>>} The URL per slug (a map's default language), and the maps.
-     */
-    private function pageRoutes(array $data, LocalizationConfig $site, string $at): array
-    {
-        $urls = [];
-        $maps = [];
-
-        foreach ($data as $slug => $entry) {
-            if (! is_array($entry)) {
-                $urls[(string) $slug] = (string) $entry;
-
-                continue;
-            }
-
-            $map = [];
-            foreach ($entry as $code => $url) {
-                $map[$this->languageCode((string) $code, "$at.$slug") ?? throw InvalidDescriptor::because("$at.$slug", 'language codes must be non-empty')] = (string) $url;
-            }
-
-            if ($map === []) {
-                throw InvalidDescriptor::because("$at.$slug", 'a URL, or a map of language code to URL, is required');
-            }
-
-            $maps[(string) $slug] = $map;
-            // The URL the default (unprefixed) routes serve; the validator reports a map that has none.
-            $urls[(string) $slug] = $map[$site->defaultLanguage ?? ''] ?? reset($map);
-        }
-
-        return [$urls, $maps];
     }
 
     /**

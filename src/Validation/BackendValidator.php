@@ -7,8 +7,9 @@ use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Cache\DrupalManager;
 use Proteo\DrupalBackend\Client\DrupalClient;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Content\ContentMapper;
-use Proteo\DrupalBackend\Content\ItemLookup;
+use Proteo\DrupalBackend\Content\LocalizedDrupal;
 use Proteo\DrupalBackend\Content\WildcardResolver;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
@@ -322,7 +323,7 @@ class BackendValidator
      */
     private function wildcards(ContentType $type, array $item, JsonApiDocument $document): array
     {
-        $names = $type->pathStructure->wildcards();
+        $names = $type->pathStructure->default->wildcards();
 
         if ($names === [] || ! $type->hasAlias()) {
             return [];
@@ -330,9 +331,8 @@ class BackendValidator
 
         $contract = "contract section \"Content type `$type->key`\"";
         // The sample is checked in the language it is served in: its alias prefix may be translated.
-        $langcode = $item['attributes']['langcode'] ?? null;
-        $language = $type->localized ? (is_string($langcode) && $langcode !== '' ? strtolower($langcode) : $type->sourceLanguage) : null;
-        $expected = "alias `{$type->pathStructure->routeUri()}` with an alias prefix of `{$type->aliasPrefixFor($language)}`";
+        $language = ContentLocale::languageOf($type, $item);
+        $expected = "alias `{$type->pathStructure->default->routeUri()}` with an alias prefix of `{$type->aliasPrefix->for($language)}`";
 
         try {
             $path = $type->itemPath()->alias($item);
@@ -350,7 +350,12 @@ class BackendValidator
         $resolver = new WildcardResolver(
             $this->descriptor,
             $this->content,
-            new ItemLookup(fn (ContentType $target): DrupalClient => $this->drupal->client($this->descriptor->source($target->source))),
+            // Bound entities are fetched in the sample's language, as its page would fetch them.
+            new LocalizedDrupal(
+                fn (ContentType $target, string $prefix): DrupalClient => $this->drupal->client($this->descriptor->source($target->source), $prefix),
+                $this->content,
+                new ContentLocale($this->descriptor, $language ?? (string) $this->descriptor->localization->defaultLanguage),
+            ),
         );
 
         foreach ($names as $name) {
