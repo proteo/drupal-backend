@@ -28,6 +28,8 @@ readonly class Entity
         public ?string $path,
         protected array $values = [],
         private Extras $extras = new Extras,
+        private ?string $language = null,
+        private ?string $fetchLocale = null,
     ) {
         $this->type = $contentType->key;
 
@@ -102,7 +104,26 @@ readonly class Entity
     }
 
     /**
-     * The public URL: the URL prefix plus the alias without its alias prefix.
+     * The language this entity is served in: its `langcode`, else the Source's default language.
+     */
+    public function language(): string
+    {
+        return $this->language ?? $this->contentType->sourceLanguage;
+    }
+
+    /**
+     * Whether Drupal served this entity in another language than the one requested, as an untranslated relation is.
+     * Never true for a type that is not localized, nor for an entity not fetched for a locale.
+     */
+    public function isForeign(): bool
+    {
+        return $this->contentType->localized
+            && $this->fetchLocale !== null
+            && $this->language() !== $this->fetchLocale;
+    }
+
+    /**
+     * The public URL: the URL prefix plus the alias without its alias prefix, in the entity's own language.
      */
     public function url(): string
     {
@@ -110,7 +131,7 @@ readonly class Entity
             throw new LogicException("Content type [$this->type] has no path alias, so [$this->id] has no URL.");
         }
 
-        return $this->contentType->url($this->path);
+        return $this->contentType->url($this->path, $this->language());
     }
 
     public function __get(string $name): mixed

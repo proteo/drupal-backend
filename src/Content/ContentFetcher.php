@@ -63,6 +63,7 @@ class ContentFetcher
     {
         $type = $this->descriptor->contentType($contentType);
         $response = $this->lookup()->byAlias($type, $alias, $wildcards);
+        $this->content->fetchedFor($response->document, $this->localeFor($type));
 
         $bound = $this->wildcards()->resolve($type, $wildcards, $response->document);
 
@@ -109,6 +110,7 @@ class ContentFetcher
         $query += $type->includeQuery('listing');
 
         $response = $this->drupalFor($type)->collection($type->collectionPath, $query, $limit, $limit * (max(1, $page) - 1));
+        $this->content->fetchedFor($response->document, $this->localeFor($type));
 
         $visible = array_filter($response->data(), fn (array $item): bool => $type->isVisible($item));
 
@@ -179,23 +181,36 @@ class ContentFetcher
             return null;
         }
 
+        $this->content->fetchedFor($response->document, $this->localeFor($type));
+
         // A malformed Reference is dropped and logged by the mapper.
         return $this->content->entityOrNull($contentType, $response->data(), $response->document);
     }
 
     /**
-     * The only place the package reads the active locale. A type that is not localized always uses the
-     * Source's default language, whatever the locale.
+     * The only place the package reads the active locale: the request's, or the one forLocale() fixed, clamped to the
+     * site languages (else the site default). Null for a type that is not localized, which always uses the Source's
+     * default language, whatever the locale.
      */
-    private function drupalFor(ContentType $type): CachedDrupal
+    private function localeFor(ContentType $type): ?string
     {
         if (! $type->localized) {
-            return $this->drupal->source($type->source);
+            return null;
         }
 
         $site = $this->descriptor->localization;
         $locale = strtolower($this->locale ?? app()->getLocale());
-        $locale = $site->has($locale) ? $locale : (string) $site->defaultLanguage;
+
+        return $site->has($locale) ? $locale : (string) $site->defaultLanguage;
+    }
+
+    private function drupalFor(ContentType $type): CachedDrupal
+    {
+        $locale = $this->localeFor($type);
+
+        if ($locale === null) {
+            return $this->drupal->source($type->source);
+        }
 
         return $this->drupal->source($type->source, $this->descriptor->source($type->source)->localization->prefixFor($locale));
     }

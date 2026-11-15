@@ -34,6 +34,9 @@ final readonly class ContentType
      * @param  array<string, string>  $internalIdSources  The reserved `fields.nid` / `fields.tid` entries as declared, to their dot path.
      * @param  bool  $localized  Effective: the flag, the site enabled and the Source localized.
      * @param  bool  $localizationFlag  The type's own `localization` flag as declared, whatever the site and Source say.
+     * @param  list<string>  $languages  The languages a localized type is served in (its Source's); empty otherwise.
+     * @param  string  $siteLanguage  The site's default language, the one URLs leave unprefixed; meaningful for a localized type.
+     * @param  string  $sourceLanguage  The language of a resource that carries no `langcode`: its Source's default.
      */
     public function __construct(
         public string $key,
@@ -71,6 +74,9 @@ final readonly class ContentType
         public bool $localized = false,
         public bool $localizationFlag = false,
         public array $localizedRoutes = [],
+        public array $languages = [],
+        public string $siteLanguage = 'en',
+        public string $sourceLanguage = 'en',
     ) {}
 
     /**
@@ -259,13 +265,28 @@ final readonly class ContentType
 
     /**
      * The public URL of an item: the path structure filled with its wildcard values and its alias, or for a
-     * type without wildcards its system path.
+     * type without wildcards its system path. A localized type's non-default language puts `/{language}` outermost.
+     *
+     * @param  ?string  $language  Ignored for a type that is not localized.
+     *
+     * @throws \InvalidArgumentException When the path does not fit the structure, or the language is not one the type is served in.
      */
-    public function url(string $path): string
+    public function url(string $path, ?string $language = null): string
     {
         $parts = $this->itemPath()->split($path)
             ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$this->pathStructure->routeUri()}] of content type [{$this->key}].");
 
-        return url($this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]));
+        $path = $this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]);
+
+        if ($this->localized && $language !== null) {
+            if (! in_array($language, $this->languages, true)) {
+                throw new \InvalidArgumentException("Language [$language] is not one content type [{$this->key}] is served in.");
+            }
+
+            // The site default stays unprefixed, as Drupal serves it.
+            $path = $language === $this->siteLanguage ? $path : $language.'/'.ltrim($path, '/');
+        }
+
+        return url($path);
     }
 }

@@ -6,6 +6,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
+use LogicException;
 use Proteo\DrupalBackend\Client\DecoupledRouter;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityDecorator;
@@ -27,6 +28,9 @@ use Proteo\DrupalBackend\Descriptor\RelationKind;
 trait FakesDrupal
 {
     private int $fakeSequence = 0;
+
+    /** The locale fakeLocale() set; null until it is called. */
+    private ?string $fakedLocale = null;
 
     protected function drupalDescriptor(): Descriptor
     {
@@ -52,6 +56,30 @@ trait FakesDrupal
     }
 
     /**
+     * Makes the app serve one of the site's languages: sets the application locale, defaults the `langcode` of faked
+     * localized entities to it, and has fakeRouter() expect the language's fetch prefix on a localized type's endpoints.
+     *
+     * @throws LogicException When localization is disabled or the locale is not a site language.
+     */
+    protected function fakeLocale(string $locale): void
+    {
+        $site = $this->drupalDescriptor()->localization;
+
+        if (! $site->enabled) {
+            throw new LogicException('Cannot fake a locale: localization is disabled in the descriptor.');
+        }
+
+        $locale = strtolower($locale);
+
+        if (! $site->has($locale)) {
+            throw new LogicException("Cannot fake locale [$locale]: it is not one of the site languages [".implode(', ', $site->languages).'].');
+        }
+
+        app()->setLocale($locale);
+        $this->fakedLocale = $locale;
+    }
+
+    /**
      * Fakes a whole backend from entities of any type: Decoupled Router answers by matching the requested alias to an
      * entity's path attribute, item requests by id, and anything else is a 404. A bound resource is just another
      * entity (`fakeEntity('topic', ['path' => '/topics/current-conjuncture'])`); leave it out to make it a 404, or
@@ -64,6 +92,7 @@ trait FakesDrupal
         Http::swap(new Factory);
         Http::fake(function (Request $request) use ($entities) {
             $url = urldecode($request->url());
+            $path = (string) parse_url($url, PHP_URL_PATH);
 
             if (DecoupledRouter::isTranslation($request->url())) {
                 $alias = DecoupledRouter::aliasIn($request->url());
@@ -71,7 +100,7 @@ trait FakesDrupal
                 foreach ($entities as [$resource]) {
                     $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $resource['type']);
 
-                    if ($type !== null && $type->hasAlias() && data_get($resource['attributes'], $type->pathSource ?? 'path') === $alias) {
+                    if ($type !== null && $type->hasAlias() && $this->expectsPrefix($type, $path) && data_get($resource['attributes'], $type->pathSource ?? 'path') === $alias) {
                         return Http::response($this->fakeAlias($type->key, $resource['id']));
                     }
                 }
@@ -82,13 +111,40 @@ trait FakesDrupal
             foreach ($entities as $entity) {
                 $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $entity[0]['type']);
 
-                if ($type !== null && str_ends_with((string) parse_url($url, PHP_URL_PATH), '/'.$type->collectionPath.'/'.$entity[0]['id'])) {
+                if ($type !== null && $this->expectsPrefix($type, $path) && str_ends_with($path, '/'.$type->collectionPath.'/'.$entity[0]['id'])) {
                     return Http::response($this->fakeItem($entity));
                 }
             }
 
             return Http::response(['errors' => [['status' => '404']]], 404);
         });
+    }
+
+    /**
+     * Whether a request path carries the fetch prefix a fakeLocale() test expects of the type: the localized type's
+     * language prefix (none for its Source's default), nothing for any other type. Always true before fakeLocale().
+     */
+    private function expectsPrefix(ContentType $type, string $path): bool
+    {
+        if ($this->fakedLocale === null) {
+            return true;
+        }
+
+        $source = $this->drupalDescriptor()->source($type->source);
+        $root = rtrim((string) parse_url($source->baseUrl, PHP_URL_PATH), '/');
+        $prefix = $type->localized ? $source->localization->prefixFor($this->fakedLocale) : '';
+
+        if ($prefix !== '') {
+            return str_starts_with($path, $root.'/'.$prefix.'/');
+        }
+
+        foreach ($source->localization->nonDefaultLanguages() as $code) {
+            if (str_starts_with($path, $root.'/'.$code.'/')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -208,6 +264,11 @@ trait FakesDrupal
 
         if ($internalId !== null) {
             data_set($attributes, (string) $type->internalIdSource(), array_key_exists($internalId, $values) ? $values[$internalId] : $n, false);
+        }
+
+        if ($type->localized) {
+            // The served language; raw attributes, applied last, still win (a foreign relation sets its own).
+            data_set($attributes, 'langcode', $this->fakedLocale ?? $type->sourceLanguage, false);
         }
 
         foreach ($type->fields as $name => $field) {

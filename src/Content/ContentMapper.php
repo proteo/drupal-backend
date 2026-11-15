@@ -36,6 +36,11 @@ class ContentMapper
     private WeakMap $extras;
 
     /**
+     * @var WeakMap<JsonApiDocument, string>
+     */
+    private WeakMap $locales;
+
+    /**
      * @param  string  $appUrl  Origin of this site; a Source's `frontend_url` takes precedence for its own content.
      */
     public function __construct(
@@ -45,6 +50,27 @@ class ContentMapper
         private readonly ?Container $container = null,
     ) {
         $this->extras = new WeakMap;
+        $this->locales = new WeakMap;
+    }
+
+    /**
+     * Records the locale a document was fetched for; every localized entity mapped from it (related ones too)
+     * is flagged foreign when it is served in another language. Without it nothing is.
+     */
+    public function fetchedFor(JsonApiDocument $document, ?string $locale): void
+    {
+        if ($locale === null) {
+            unset($this->locales[$document]);
+
+            return;
+        }
+
+        $this->locales[$document] = $locale;
+    }
+
+    public function localeOf(JsonApiDocument $document): ?string
+    {
+        return $this->locales[$document] ?? null;
     }
 
     /**
@@ -174,6 +200,8 @@ class ContentMapper
             $type->hasAlias() ? ItemPath::for($type)->read($resource) : null,
             $values,
             $extras = $this->extrasOf($document),
+            $this->servedLanguage($attributes),
+            $type->localized ? $this->localeOf($document) : null,
         );
 
         if ($bound !== []) {
@@ -186,6 +214,16 @@ class ContentMapper
         }
 
         return $entity;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function servedLanguage(array $attributes): ?string
+    {
+        $langcode = $attributes['langcode'] ?? null;
+
+        return is_string($langcode) && $langcode !== '' ? strtolower($langcode) : null;
     }
 
     private function extrasOf(JsonApiDocument $document): Extras

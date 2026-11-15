@@ -63,7 +63,7 @@ class WildcardResolver
 
             return $included !== null
                 ? ['entity' => $included, 'via' => 'included']
-                : ['entity' => $this->fetch($name, $value), 'via' => 'fetched'];
+                : ['entity' => $this->fetch($name, $value, $document), 'via' => 'fetched'];
         } catch (DrupalNotFound|DrupalBadResponse $e) {
             Log::warning('Wildcard could not be resolved.', ['type' => $type->key, 'wildcard' => $name, 'value' => $value, 'exception' => $e::class]);
 
@@ -92,10 +92,12 @@ class WildcardResolver
         return count($matches) === 1 ? $this->content->map($name, reset($matches), $document) : null;
     }
 
-    private function fetch(string $name, string $value): Entity
+    private function fetch(string $name, string $value, JsonApiDocument $parent): Entity
     {
         $target = $this->descriptor->contentType($name);
         $response = $this->lookup->byAlias($target, $value);
+        // A bound entity is fetched for the locale of the item it belongs to.
+        $this->content->fetchedFor($response->document, $this->content->localeOf($parent));
 
         return $this->content->entity($name, $response->data(), $response->document);
     }

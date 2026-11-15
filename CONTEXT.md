@@ -44,6 +44,16 @@ The vocabulary a project uses to describe its Drupal content to the frontend sys
 - **Wildcard segment**: a `{name}` segment of a path structure other than `{alias}`; `name` is the key of another content type, and its value is the *slug* of that content's title/alias.
 - **Bound entity**: the entity a wildcard value resolves to, readable on the item's Entity and in its view under the wildcard name. Exists only on the item page.
 - **Alias prefix**: what is prepended to the wildcard values and alias to form an item path; may be empty, and never carried by a system path. Independent of the path structure.
+- **Site languages**: the languages the frontend serves, with one **default language** that has no URL prefix. Declared by the root `localization` block; a language is one lowercase code (`en`, `pt-br`) that is at once its Drupal langcode, URL prefix, `hreflang` and `<html lang>` value.
+- **Source languages**: the languages one Source's Drupal serves, with that Drupal's own default language. It inherits the site's unless declared, and may be monolingual.
+- **Localized type**: a content type flagged `localization` whose Source is localized and whose site localization is enabled; the only types that get prefixed URLs. Others stay unprefixed and single-language.
+- **Fetch prefix**: the language prefix used when asking a Source for content: empty for that Source's own default language, the code otherwise.
+- **Served language**: the language an entity was actually returned in, which Drupal reports as `langcode`. It need not be the requested locale or the entity's original language: Drupal serves another available translation when the requested one is missing.
+- **Foreign entity**: an entity whose served language differs from the active locale. Lists never contain one; a relation can, and its URL is built from its served language.
+- **Destination languages**: the languages a Destination's Drupal accepts for writes, from its `localization` block (inherited from its Source when it names one). An Upload sends its `langcode` only when it is one of them; otherwise Drupal's default language applies.
+- **Alternate**: one language version of an item, with its language and URL. It is what the language switcher, `hreflang` and the canonical choice are built from; only translations that exist are alternates.
+- **Localized route**: a frontend route that exists once per language of a localized type, the default language unprefixed and the others under their code.
+- **Active locale**: the language of the current request, taken from the URL prefix and held in `app()->getLocale()`; the only place the package reads it is `ContentFetcher`.
 
 ## Failure vocabulary
 

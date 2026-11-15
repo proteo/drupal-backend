@@ -268,6 +268,7 @@ class DescriptorFactory
         $searchable = (bool) ($search['enabled'] ?? $role === Role::Primary);
         $sourceName = (string) ($data['source'] ?? $defaultSource);
         $flag = (bool) ($data['localization'] ?? false);
+        $localized = $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false);
         [$routes, $localizedRoutes] = $this->pageRoutes($this->map($data, 'routes'), $site, "$at.routes");
 
         $fields = [];
@@ -337,9 +338,12 @@ class DescriptorFactory
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
             pathSource: $reserved['path'] ?? null,
             internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
-            localized: $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false),
+            localized: $localized,
             localizationFlag: $flag,
             localizedRoutes: $localizedRoutes,
+            languages: $localized ? $sources[$sourceName]->localization->languages : [],
+            siteLanguage: (string) $site->defaultLanguage,
+            sourceLanguage: ($sources[$sourceName] ?? null)?->localization->defaultLanguage ?? $site->defaultLanguage ?? 'en',
             served: $role !== Role::Page && $role !== Role::Reference && (PathCapability::tryFrom($entityType) !== null || isset($data['path_structure']) || isset($listing['path'])),
         );
     }
