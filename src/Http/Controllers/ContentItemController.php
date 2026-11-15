@@ -9,6 +9,7 @@ use Illuminate\View\View;
 use Proteo\DrupalBackend\Content\ContentFetcher;
 use Proteo\DrupalBackend\Content\ItemPath;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Http\PageAlternates;
 use Proteo\DrupalBackend\Http\SeoFactory;
 use Psr\SimpleCache\InvalidArgumentException;
 
@@ -21,7 +22,7 @@ class ContentItemController extends Controller
      * @throws InvalidArgumentException
      * @throws \JsonException
      */
-    public function __invoke(Request $request, ContentFetcher $fetcher, Descriptor $descriptor, SeoFactory $seo): View|RedirectResponse
+    public function __invoke(Request $request, ContentFetcher $fetcher, Descriptor $descriptor, SeoFactory $seo, PageAlternates $pages): View|RedirectResponse
     {
         $contentType = (string) $request->route('contentType');
         $type = $descriptor->contentType($contentType);
@@ -48,6 +49,9 @@ class ContentItemController extends Controller
             $bound[$name] = $entity->bound($name);
         }
 
+        $alternates = $entity->alternates();
+        $pages->set($alternates);
+
         // The project's own view wins over the package default.
         return view()->first(array_values(array_filter([$type->views['item'] ?? null, $contentType.'.item', 'drupal::item'])), [
             ...$bound,
@@ -55,6 +59,7 @@ class ContentItemController extends Controller
             'entity' => $entity,
             'type' => $type,
             'seo' => $seo->for($entity, $type),
+            'alternates' => $alternates,
         ]);
     }
 }

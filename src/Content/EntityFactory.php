@@ -14,11 +14,11 @@ class EntityFactory
     /**
      * @param  array<string, mixed>  $values
      */
-    public function make(string $contentType, string $id, ?string $path, array $values = [], ?Extras $extras = null, ?string $language = null, ?string $fetchLocale = null): Entity
+    public function make(string $contentType, string $id, ?string $path, array $values = [], ?Extras $extras = null, ?string $language = null, ?string $fetchLocale = null, array $translations = []): Entity
     {
         $type = $this->descriptor->contentType($contentType);
         $class = $this->classes?->for($type) ?? Entity::class;
 
-        return new $class($type, $id, $path, $values, $extras ?? new Extras, $language, $fetchLocale);
+        return new $class($type, $id, $path, $values, $extras ?? new Extras, $language, $fetchLocale, $translations);
     }
 }

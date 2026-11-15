@@ -1,7 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Proteo\DrupalBackend\Content\Alternate;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
+use Proteo\DrupalBackend\Http\PageAlternates;
 
 if (! function_exists('localized_route')) {
     /**
@@ -20,5 +22,18 @@ if (! function_exists('localized_route')) {
         }
 
         return route($name, $parameters);
+    }
+}
+
+if (! function_exists('alternates')) {
+    /**
+     * The language versions of the page being served, for a language switcher and `hreflang` links; empty when the
+     * site is not localized or the page has none.
+     *
+     * @return list<Alternate>
+     */
+    function alternates(): array
+    {
+        return app(PageAlternates::class)->current();
     }
 }

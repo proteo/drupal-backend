@@ -202,6 +202,7 @@ class ContentMapper
             $extras = $this->extrasOf($document),
             $this->servedLanguage($attributes),
             $type->localized ? $this->localeOf($document) : null,
+            $type->localized && is_array($attributes['translations'] ?? null) ? $attributes['translations'] : [],
         );
 
         if ($bound !== []) {

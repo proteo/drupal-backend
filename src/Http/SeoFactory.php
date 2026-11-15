@@ -2,10 +2,12 @@
 
 namespace Proteo\DrupalBackend\Http;
 
+use Proteo\DrupalBackend\Content\Alternate;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\ProvidesSeo;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Search\PlainText;
+use RalphJSmit\Laravel\SEO\Support\AlternateTag;
 use RalphJSmit\Laravel\SEO\Support\SEOData;
 
 /**
@@ -16,7 +18,7 @@ class SeoFactory
     public function for(Entity $entity, ContentType $type): ?object
     {
         if ($entity instanceof ProvidesSeo) {
-            return $entity->seo();
+            return $this->fillLanguage($entity->seo(), $entity, $type);
         }
 
         // ralphjsmit/laravel-seo is suggested, not required.
@@ -26,7 +28,7 @@ class SeoFactory
 
         $seo = $type->seo;
 
-        return new SEOData(
+        return $this->fillLanguage(new SEOData(
             title: $this->text($entity, $seo->title),
             description: ($description = $this->text($entity, $seo->description)) === null
                 ? null
@@ -34,7 +36,40 @@ class SeoFactory
             author: $this->text($entity, $seo->author),
             image: $this->text($entity, $seo->image),
             url: $entity->url(),
-        );
+        ), $entity, $type);
+    }
+
+    /**
+     * Fills `locale`, `canonical_url` and `alternates` where the metadata leaves them null, so an entity's own
+     * `seo()` wins. The canonical is the page's own URL in its served language, never another language's.
+     * `alternates` has every language version, itself included, and `x-default` for the site's default language.
+     */
+    private function fillLanguage(?object $seo, Entity $entity, ContentType $type): ?object
+    {
+        if (! $seo instanceof SEOData || ! class_exists(AlternateTag::class)) {
+            return $seo;
+        }
+
+        $seo->locale ??= $entity->language();
+
+        if ($entity->path !== null) {
+            $seo->canonical_url ??= $entity->url();
+        }
+
+        $versions = $entity->alternates();
+
+        if ($seo->alternates === null && $versions !== []) {
+            $tags = array_map(fn (Alternate $version): AlternateTag => new AlternateTag($version->hreflang, $version->url), $versions);
+            $default = array_find($versions, fn (Alternate $version): bool => $version->locale === $type->siteLanguage);
+
+            if ($default !== null) {
+                $tags[] = new AlternateTag('x-default', $default->url);
+            }
+
+            $seo->alternates = $tags;
+        }
+
+        return $seo;
     }
 
     /**

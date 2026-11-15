@@ -35,6 +35,7 @@ use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 use Proteo\DrupalBackend\Http\ContentRoutes;
 use Proteo\DrupalBackend\Http\InfrastructureRoutes;
 use Proteo\DrupalBackend\Http\LocalizedRoutes;
+use Proteo\DrupalBackend\Http\PageAlternates;
 use Proteo\DrupalBackend\Search\NativeQueries;
 use Proteo\DrupalBackend\Search\NativeSearchBackend;
 use Proteo\DrupalBackend\Search\SearchBackend;
@@ -68,6 +69,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
 
         $this->app->singleton(Descriptor::class, fn ($app) => $app->make(DescriptorLoader::class)->load($app['config']->get('drupal')));
 
+        $this->app->scoped(PageAlternates::class);
         $this->app->singleton(DrupalManager::class);
         $this->app->singleton(DestinationManager::class);
 

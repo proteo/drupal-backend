@@ -21,6 +21,7 @@ readonly class Entity
 
     /**
      * @param  array<string, mixed>  $values  Field and relation values by frontend name.
+     * @param  array<array-key, mixed>  $translations  The `translations` attribute of an item request: language code to `{title, path}` (or the path), with Drupal's own prefix.
      */
     public function __construct(
         protected ContentType $contentType,
@@ -30,6 +31,7 @@ readonly class Entity
         private Extras $extras = new Extras,
         private ?string $language = null,
         private ?string $fetchLocale = null,
+        private array $translations = [],
     ) {
         $this->type = $contentType->key;
 
@@ -132,6 +134,66 @@ readonly class Entity
         }
 
         return $this->contentType->url($this->path, $this->language());
+    }
+
+    /**
+     * The language versions this entity exists in, in the type's language order, itself flagged `current`.
+     * Built from the `translations` attribute (item requests only): Drupal's prefix is stripped from each path, the
+     * URL rebuilt for its language, and a language the type is not served in is dropped. A language without a
+     * translation is absent, never linked. Empty for a type that is not localized or has no path.
+     *
+     * @return list<Alternate>
+     */
+    public function alternates(): array
+    {
+        if (! $this->contentType->localized || $this->path === null) {
+            return [];
+        }
+
+        $urls = [];
+        $self = $this->language();
+
+        foreach ([$self => $this->path] + $this->translationPaths() as $code => $path) {
+            try {
+                $urls[$code] = $this->contentType->url($path, $code);
+            } catch (\InvalidArgumentException) {
+                // A language outside the type's, or a path that does not fit its structure.
+            }
+        }
+
+        $alternates = [];
+
+        foreach ($this->contentType->languages as $code) {
+            if (isset($urls[$code])) {
+                $alternates[] = Alternate::make($code, $urls[$code], $code === $self);
+            }
+        }
+
+        return $alternates;
+    }
+
+    /**
+     * @return array<string, string> Language code to the path without Drupal's language prefix.
+     */
+    private function translationPaths(): array
+    {
+        $paths = [];
+
+        foreach ($this->translations as $code => $translation) {
+            $code = strtolower((string) $code);
+            $path = is_array($translation) ? ($translation['path'] ?? null) : $translation;
+
+            if (is_string($path) && $path !== '') {
+                $paths[$code] = $this->withoutPrefix('/'.ltrim($path, '/'), $code);
+            }
+        }
+
+        return $paths;
+    }
+
+    private function withoutPrefix(string $path, string $code): string
+    {
+        return strtolower($path) === "/$code" ? '/' : (str_starts_with(strtolower($path), "/$code/") ? substr($path, strlen($code) + 1) : $path);
     }
 
     public function __get(string $name): mixed
