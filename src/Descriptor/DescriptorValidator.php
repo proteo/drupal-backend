@@ -395,8 +395,10 @@ class DescriptorValidator
                 if (preg_match('/[{}]/', $literal) !== 1) {
                     $check("$at.path_structure", $literal);
                 }
-                if ($type->aliasPrefix !== '') {
-                    $check("$at.alias_prefix", $type->aliasPrefix);
+                foreach (array_unique([$type->aliasPrefix, ...$type->aliasPrefixes]) as $prefix) {
+                    if ($prefix !== '') {
+                        $check("$at.alias_prefix", $prefix);
+                    }
                 }
             }
 

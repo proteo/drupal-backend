@@ -312,6 +312,31 @@ trait FakesDrupal
      * @param  bool  $withRelations  Whether relations not named in `$related` get a default resource.
      * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
      */
+    /**
+     * The language a generated alias is composed in: only a type with per-language alias prefixes cares.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function fakeAliasLanguage(ContentType $type, array $attributes): ?string
+    {
+        return $type->localized && $type->aliasPrefixes !== [] ? ($this->fakedLocale ?? $type->sourceLanguage) : null;
+    }
+
+    /**
+     * A generated alias of one language written with another language's alias prefix, as Drupal's translated aliases are.
+     */
+    private function aliasIn(ContentType $type, string $path, string $from, string $to): string
+    {
+        $old = $type->aliasPrefixFor($from);
+        $new = $type->aliasPrefixFor($to);
+
+        if ($old === $new || $old === '' || ! str_starts_with($path, "/$old/")) {
+            return $path;
+        }
+
+        return '/'.($new === '' ? '' : "$new/").substr($path, strlen($old) + 2);
+    }
+
     private function buildFakeEntity(ContentType $type, array $values, array $related, array $attributes, bool $withRelations): array
     {
         $n = ++$this->fakeSequence;
@@ -330,7 +355,7 @@ trait FakesDrupal
             // An explicit null fakes an unaliased item; raw attributes still win.
             // Wildcard values sit between the alias prefix and the alias, so a generated path always fits the structure.
             $wildcards = collect($type->pathStructure->wildcards())->mapWithKeys(fn (string $name): array => [$name => (string) ($values[$name] ?? $name.'-'.$n)])->all();
-            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug), false);
+            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug, $this->fakeAliasLanguage($type, $attributes)), false);
         }
 
         if ($internalId !== null) {
@@ -344,10 +369,11 @@ trait FakesDrupal
             // Translated into every language of its Source unless the test narrows it; a path carries Drupal's prefix.
             $source = $this->drupalDescriptor()->source($type->source);
             $path = $type->hasAlias() ? data_get($attributes, $type->pathSource ?? 'path') : null;
-            data_set($attributes, 'translations', collect($type->languages)->mapWithKeys(function (string $code) use ($source, $path): array {
+            $served = $this->fakedLocale ?? $type->sourceLanguage;
+            data_set($attributes, 'translations', collect($type->languages)->mapWithKeys(function (string $code) use ($source, $path, $type, $served): array {
                 $prefix = $source->localization->prefixFor($code);
 
-                return [$code => is_string($path) && $path !== '' ? ['path' => ($prefix === '' ? '' : "/$prefix").$path] : []];
+                return [$code => is_string($path) && $path !== '' ? ['path' => ($prefix === '' ? '' : "/$prefix").$this->aliasIn($type, $path, $served, $code)] : []];
             })->all(), false);
         }
 

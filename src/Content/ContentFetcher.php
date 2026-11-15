@@ -62,8 +62,8 @@ class ContentFetcher
     public function item(string $contentType, string $alias, array $wildcards = []): Entity
     {
         $type = $this->descriptor->contentType($contentType);
-        $response = $this->lookup()->byAlias($type, $alias, $wildcards);
         $locale = $this->localeFor($type);
+        $response = $this->lookup()->byAlias($type, $alias, $wildcards, $locale);
         $this->content->fetchedFor($response->document, $locale);
 
         // Drupal serves another translation rather than refusing; an item not in the locale does not exist there.

@@ -51,7 +51,7 @@ final readonly class ItemPath
         $alias = $this->alias($resource);
 
         if ($alias !== null) {
-            $this->assertFits($alias, $resource);
+            $this->assertFits($alias, $resource, $this->languageOf($resource));
 
             return $alias;
         }
@@ -118,13 +118,14 @@ final readonly class ItemPath
      * Splits a stored path into the wildcard values and the alias: strips the alias prefix, takes the first N
      * segments as wildcard values and the rest as the alias.
      *
+     * @param  ?string  $language  The language the path is Drupal's alias in; picks a per-language alias prefix.
      * @return array{wildcards: array<string, string>, alias: string}|null Null when the path does not fit the path structure.
      */
-    public function split(string $path): ?array
+    public function split(string $path, ?string $language = null): ?array
     {
         $alias = ltrim($path, '/');
         $names = $this->type->pathStructure->wildcards();
-        $prefix = $this->type->aliasPrefix;
+        $prefix = $this->type->aliasPrefixFor($language);
 
         // A system path never carries the alias prefix.
         if ($prefix !== '' && ! self::isSystem($alias)) {
@@ -152,25 +153,27 @@ final readonly class ItemPath
     /**
      * Whether a stored path fits the path structure.
      */
-    public function fits(string $path): bool
+    public function fits(string $path, ?string $language = null): bool
     {
-        return $this->split($path) !== null;
+        return $this->split($path, $language) !== null;
     }
 
     /**
      * The item path for a wildcard value per wildcard and an alias: what Drupal resolves. The inverse of `split()`.
      *
      * @param  array<string, string>  $wildcards  Wildcard name to value; every wildcard of the path structure is required.
+     * @param  ?string  $language  The language of the alias wanted; picks a per-language alias prefix.
      *
      * @throws InvalidArgumentException When a wildcard value is missing.
      */
-    public function compose(array $wildcards, string $alias): string
+    public function compose(array $wildcards, string $alias, ?string $language = null): string
     {
         $segments = [];
+        $prefix = $this->type->aliasPrefixFor($language);
 
         // Drupal's own path is never under the alias prefix; wildcard values sit between the two.
-        if ($this->type->aliasPrefix !== '' && ! self::isSystem($alias)) {
-            $segments[] = $this->type->aliasPrefix;
+        if ($prefix !== '' && ! self::isSystem($alias)) {
+            $segments[] = $prefix;
         }
 
         foreach ($this->type->pathStructure->wildcards() as $name) {
@@ -218,9 +221,9 @@ final readonly class ItemPath
      *
      * @throws DrupalBadResponse When the path cannot be split into the type's wildcard values and alias.
      */
-    private function assertFits(string $path, array $resource): void
+    private function assertFits(string $path, array $resource, ?string $language): void
     {
-        if ($this->type->pathStructure->wildcards() === [] || $this->fits($path)) {
+        if ($this->type->pathStructure->wildcards() === [] || $this->fits($path, $language)) {
             return;
         }
 
@@ -230,8 +233,24 @@ final readonly class ItemPath
             'resource' => $resource['type'] ?? null,
             'path' => $path,
             'path_structure' => $this->type->pathStructure->routeUri(),
-            'alias_prefix' => $this->type->aliasPrefix,
+            'alias_prefix' => $this->type->aliasPrefixFor($language),
         ]);
+    }
+
+    /**
+     * The language a resource is served in: its `langcode` for a type with per-language alias prefixes, else none.
+     *
+     * @param  array<string, mixed>  $resource
+     */
+    private function languageOf(array $resource): ?string
+    {
+        if ($this->type->aliasPrefixes === []) {
+            return null;
+        }
+
+        $langcode = $this->attributes($resource)['langcode'] ?? null;
+
+        return is_string($langcode) && $langcode !== '' ? strtolower($langcode) : $this->type->sourceLanguage;
     }
 
     /**

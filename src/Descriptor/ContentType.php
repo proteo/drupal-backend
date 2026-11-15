@@ -37,6 +37,7 @@ final readonly class ContentType
      * @param  list<string>  $languages  The languages a localized type is served in (its Source's); empty otherwise.
      * @param  string  $siteLanguage  The site's default language, the one URLs leave unprefixed; meaningful for a localized type.
      * @param  string  $sourceLanguage  The language of a resource that carries no `langcode`: its Source's default.
+     * @param  array<string, string>  $aliasPrefixes  Language code to alias prefix, when `alias_prefix` is a per-language map; `aliasPrefix` is the site default's.
      */
     public function __construct(
         public string $key,
@@ -77,7 +78,17 @@ final readonly class ContentType
         public array $languages = [],
         public string $siteLanguage = 'en',
         public string $sourceLanguage = 'en',
+        public array $aliasPrefixes = [],
     ) {}
+
+    /**
+     * The prefix Drupal's aliases of this type carry in a language: the language's entry of a per-language
+     * `alias_prefix`, else the default one (the whole answer for a type that is not localized).
+     */
+    public function aliasPrefixFor(?string $language = null): string
+    {
+        return $language === null ? $this->aliasPrefix : ($this->aliasPrefixes[$language] ?? $this->aliasPrefix);
+    }
 
     /**
      * JSON:API resource name, e.g. "node--talk".
@@ -273,7 +284,7 @@ final readonly class ContentType
      */
     public function url(string $path, ?string $language = null): string
     {
-        $parts = $this->itemPath()->split($path)
+        $parts = $this->itemPath()->split($path, $language)
             ?? throw new \InvalidArgumentException("Path [$path] does not fit the path structure [{$this->pathStructure->routeUri()}] of content type [{$this->key}].");
 
         $path = $this->pathStructure->fill([...$parts['wildcards'], 'alias' => $parts['alias']]);

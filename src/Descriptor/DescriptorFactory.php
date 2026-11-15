@@ -139,6 +139,45 @@ class DescriptorFactory
     /**
      * @return list<string>
      */
+    /**
+     * The Drupal alias prefix: one string, or for a localized type a map of language code to the prefix Drupal's
+     * aliases carry in that language (`['en' => 'author', 'es' => 'autor']`). A map names the site's default
+     * language and only languages the type is served in; a language it leaves out uses the default's prefix.
+     *
+     * @param  list<string>  $languages  The languages the type is served in.
+     * @return array{0: string, 1: array<string, string>} The default language's prefix, and the per-language map ([] for a string).
+     */
+    private function aliasPrefix(mixed $value, bool $localized, array $languages, string $default, string $at): array
+    {
+        if (! is_array($value)) {
+            return [trim((string) $value, '/'), []];
+        }
+
+        if (! $localized) {
+            throw InvalidDescriptor::because($at, 'a map of languages needs a localized content type; give a single prefix string');
+        }
+
+        $map = [];
+        foreach ($value as $code => $prefix) {
+            $code = $this->languageCode((string) $code, $at) ?? throw InvalidDescriptor::because($at, 'language codes must be non-empty strings');
+
+            if (! in_array($code, $languages, true)) {
+                throw InvalidDescriptor::because("$at.$code", "[$code] is not a language this content type is served in (".implode(', ', $languages).')');
+            }
+            if (! is_string($prefix)) {
+                throw InvalidDescriptor::because("$at.$code", 'a prefix string is required (empty for none)');
+            }
+
+            $map[$code] = trim($prefix, '/');
+        }
+
+        if (! array_key_exists($default, $map)) {
+            throw InvalidDescriptor::because($at, "the map must include the site's default language [$default]");
+        }
+
+        return [$map[$default], $map];
+    }
+
     private function languageCodes(mixed $value, string $at): array
     {
         if (! is_array($value)) {
@@ -269,6 +308,7 @@ class DescriptorFactory
         $sourceName = (string) ($data['source'] ?? $defaultSource);
         $flag = (bool) ($data['localization'] ?? false);
         $localized = $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false);
+        [$aliasPrefix, $aliasPrefixes] = $this->aliasPrefix($data['alias_prefix'] ?? $key, $localized, $sources[$sourceName]->localization->languages ?? [], (string) $site->defaultLanguage, "$at.alias_prefix");
         [$routes, $localizedRoutes] = $this->pageRoutes($this->map($data, 'routes'), $site, "$at.routes");
 
         $fields = [];
@@ -312,7 +352,8 @@ class DescriptorFactory
                 ? trim((string) $data['collection_path'], '/')
                 : $entityType.'/'.$bundle,
             pathStructure: isset($data['path_structure']) ? PathStructure::parse($data['path_structure'], "$at.path_structure") : PathStructure::default($key),
-            aliasPrefix: trim((string) ($data['alias_prefix'] ?? $key), '/'),
+            aliasPrefix: $aliasPrefix,
+            aliasPrefixes: $aliasPrefixes,
             listingPath: isset($listing['path']) ? '/'.trim((string) $listing['path'], '/') : null,
             fields: $fields,
             relations: $relations,

@@ -23,13 +23,14 @@ final readonly class ItemLookup
 
     /**
      * @param  array<string, string>  $wildcards  Wildcard name to value; every wildcard of the type's path structure is required.
+     * @param  ?string  $language  The language the alias is in; picks a per-language alias prefix.
      *
      * @throws DrupalNotFound When the alias does not resolve to a resource of the type.
      */
-    public function byAlias(ContentType $type, string $alias, array $wildcards = []): DrupalResponse
+    public function byAlias(ContentType $type, string $alias, array $wildcards = [], ?string $language = null): DrupalResponse
     {
         $drupal = ($this->drupalFor)($type);
-        $path = $drupal->resolvePath($type->itemPath()->compose($wildcards, $alias))->ensure($type->resourceType(), $type->bundle);
+        $path = $drupal->resolvePath($type->itemPath()->compose($wildcards, $alias, $language))->ensure($type->resourceType(), $type->bundle);
 
         return $drupal->item($path->resource(), $path->uuid(), $type->includeQuery('item'));
     }
