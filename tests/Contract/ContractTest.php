@@ -38,6 +38,67 @@ class ContractTest extends DescriptorTestCase
         $this->assertSame(file_get_contents($path), $actual);
     }
 
+    /**
+     * The conference fixture served in en (default), es and pt-br, with talk localized.
+     *
+     * @return array<string, mixed>
+     */
+    private function localizedConference(): array
+    {
+        return array_replace_recursive($this->fixture('conference'), [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
+            'content_types' => ['talk' => ['localization' => true]],
+        ]);
+    }
+
+    public function test_a_localized_descriptor_matches_the_committed_snapshot(): void
+    {
+        $path = __DIR__.'/snapshots/conference-localized.md';
+        $actual = $this->markdown($this->localizedConference());
+
+        if (getenv('UPDATE_SNAPSHOTS') === '1') {
+            file_put_contents($path, $actual);
+        }
+
+        $this->assertSame(file_get_contents($path), $actual);
+    }
+
+    public function test_localization_adds_lines_for_the_localized_source_and_type_only(): void
+    {
+        $markdown = $this->markdown($this->localizedConference());
+        [$before, $topic] = explode('## Content type `topic`', $markdown, 2);
+
+        $this->assertStringContainsString('Modules `language`, `content_translation`, `path` and `path_alias`', $markdown);
+        $this->assertStringContainsString('`/en` is a 404', $markdown);
+        $this->assertStringContainsString('Configured languages are exactly `en`, `es`, `pt-br`', $markdown);
+        $this->assertStringContainsString('lists every translation including the original', $markdown);
+        $this->assertStringContainsString('/<prefix>/router/translate-path?path=<alias without prefix>', $markdown);
+
+        // topic is not localized, so its section (up to the next one) has none of it.
+        $this->assertStringNotContainsString('translations', explode("\n## ", $topic, 2)[0]);
+        $this->assertStringContainsString('Translatable: the bundle `talk`', $before);
+    }
+
+    public function test_a_descriptor_without_localization_has_no_language_lines(): void
+    {
+        foreach (['conference', 'article', 'blog'] as $fixture) {
+            $markdown = $this->markdown($this->fixture($fixture));
+
+            $this->assertStringNotContainsString('content_translation', $markdown);
+            $this->assertStringNotContainsString('translations', $markdown);
+        }
+    }
+
+    public function test_a_monolingual_source_gets_no_language_lines_even_when_the_site_is_localized(): void
+    {
+        $config = $this->localizedConference();
+        $config['sources']['default']['localization'] = false;
+        $config['sources']['reviews']['localization'] = false;
+        $config['content_types']['talk']['localization'] = false;
+
+        $this->assertStringNotContainsString('content_translation', $this->markdown($config));
+    }
+
     public function test_wildcard_types_and_the_types_they_bind_get_a_contract_line(): void
     {
         $markdown = $this->markdown($this->fixture('blog'));

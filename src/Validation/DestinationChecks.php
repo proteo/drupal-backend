@@ -3,9 +3,11 @@
 namespace Proteo\DrupalBackend\Validation;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\Destination;
+use Proteo\DrupalBackend\Descriptor\HttpConfig;
 
 /**
  * Live checks of a Destination, without writing anything: one authenticated GET of the JSON:API root.
@@ -44,10 +46,7 @@ final class DestinationChecks
         $http = $this->descriptor->http->with($source, "destinations.$destination->name")->with($destination->overrides, "destinations.$destination->name");
 
         try {
-            $response = $destination->auth->applyTo(Http::withHeaders(['Accept' => self::JSON_API]))
-                ->connectTimeout($http->connectTimeout)
-                ->timeout($http->timeout)
-                ->get($url);
+            $response = $this->get($destination, $http, $url);
         } catch (ConnectionException) {
             return [new CheckResult(CheckStatus::Fail, $scope, 'JSON:API root', "$url answers", 'connection failed', 'Check the destination\'s `base_url` (or its source) and `jsonapi_path`; contract section "Destinations".')];
         }
@@ -68,9 +67,73 @@ final class DestinationChecks
             : new CheckResult(CheckStatus::Fail, $scope, 'Credentials', 'accepted by Drupal', 'treated as anonymous', 'Wrong username or password, the HTTP Basic Authentication module is off, or the user is locked out by flood control (repeated failures); these look the same. Fix before running again.');
 
         if ($results[1]->status === CheckStatus::Pass) {
-            $results[] = new CheckResult(CheckStatus::Warn, $scope, 'Write access', 'create permission and read-write mode', 'not verified', 'Writing is the only way to find out; follow the Drupal setup checklist in contract section "Destinations".');
+            array_push($results, ...$this->languages($destination, $http));
+
+            $results[] = new CheckResult(CheckStatus::Warn, $scope, 'Write access', 'create permission and read-write mode'.($destination->languages === [] ? '' : ', and a `langcode` attribute accepted at the unprefixed endpoint'), 'not verified', 'Writing is the only way to find out; follow the Drupal setup checklist in contract section "Destinations".');
         }
 
         return $results;
+    }
+
+    /**
+     * Each declared language must be enabled in the Destination's Drupal. Its endpoint is unprefixed, so a language is
+     * proven through the prefix its Source gives it (the Source's default has none, and the root check proved it).
+     * Without a Source that declares languages the prefixes are unknown, and the languages are only warned about.
+     *
+     * @return list<CheckResult>
+     */
+    private function languages(Destination $destination, HttpConfig $http): array
+    {
+        if ($destination->languages === []) {
+            return [];
+        }
+
+        $scope = "destination:$destination->name";
+        $source = $destination->source === null ? null : $this->descriptor->sources[$destination->source];
+        $declared = '`'.implode('`, `', $destination->languages).'`';
+
+        if ($source === null || ! $source->localization->enabled) {
+            return [new CheckResult(CheckStatus::Warn, $scope, 'Languages', "$declared enabled in Drupal", 'cannot be verified: no Source declaring languages', 'Give the destination a `source` that declares its languages, or confirm in Drupal that each language is enabled.')];
+        }
+
+        $results = [];
+
+        foreach ($destination->languages as $code) {
+            $prefix = $source->localization->prefixFor($code);
+            $check = "Language $code";
+
+            if ($prefix === '') {
+                $results[] = new CheckResult(CheckStatus::Pass, $scope, $check, 'enabled in Drupal', 'ok (the default language of its Source)');
+
+                continue;
+            }
+
+            $url = $destination->baseUrl.'/'.$prefix.$destination->jsonapiPath;
+
+            try {
+                $status = $this->get($destination, $http, $url)->status();
+            } catch (ConnectionException) {
+                $results[] = new CheckResult(CheckStatus::Fail, $scope, $check, "$url answers", 'connection failed', 'Check the destination\'s `base_url` and the language prefix; contract section "Destinations".');
+
+                continue;
+            }
+
+            $results[] = $status === 200
+                ? new CheckResult(CheckStatus::Pass, $scope, $check, 'enabled in Drupal', 'ok')
+                : new CheckResult(CheckStatus::Fail, $scope, $check, "`$code` enabled in Drupal ($url answers)", "HTTP $status", "Enable `$code` in the destination's Drupal with the URL prefix `$prefix`, or remove it from `destinations.$destination->name.localization.languages`.");
+        }
+
+        return $results;
+    }
+
+    /**
+     * @throws ConnectionException
+     */
+    private function get(Destination $destination, HttpConfig $http, string $url): Response
+    {
+        return $destination->auth->applyTo(Http::withHeaders(['Accept' => self::JSON_API]))
+            ->connectTimeout($http->connectTimeout)
+            ->timeout($http->timeout)
+            ->get($url);
     }
 }

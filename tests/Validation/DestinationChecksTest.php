@@ -132,4 +132,121 @@ class DestinationChecksTest extends DescriptorTestCase
         $this->assertContains('destination:submissions', $scopes(null));
         $this->assertNotContains('destination:submissions', $scopes('default'));
     }
+
+    /**
+     * The article fixture served in en (default), es and pt-br, with a Destination declaring languages.
+     *
+     * @param  array<string, mixed>  $destination
+     */
+    private function localizedWith(array $destination): Descriptor
+    {
+        $config = array_replace_recursive($this->fixture('article'), [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
+        ]);
+        $config['destinations']['submissions'] = $destination;
+
+        return $this->descriptor($config);
+    }
+
+    /**
+     * An authenticated JSON:API root that answers the given status per language prefix (default 200).
+     *
+     * @param  array<string, int>  $statuses
+     */
+    private function rootsByPrefix(array $statuses = []): void
+    {
+        Http::fake(function (Request $request) use ($statuses) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            $prefix = preg_match('#^/([a-z-]+)/jsonapi$#', $path, $match) ? $match[1] : '';
+
+            return Http::response(json_encode(['links' => [], 'meta' => ['links' => ['me' => ['href' => 'x']]]]), $statuses[$prefix] ?? 200, ['Content-Type' => 'application/vnd.api+json']);
+        });
+    }
+
+    public function test_a_destination_without_languages_is_unchanged(): void
+    {
+        $this->root(['links' => [], 'meta' => ['links' => ['me' => ['href' => 'x']]]]);
+
+        $results = $this->check($this->localizedWith($this->entry() + ['localization' => false]));
+
+        $this->assertSame(['JSON:API root' => 'pass', 'Credentials' => 'pass', 'Write access' => 'warn'], $this->statuses($results));
+        $this->assertSame('create permission and read-write mode', $results[2]->expected);
+        Http::assertSentCount(1);
+    }
+
+    public function test_every_declared_language_must_be_enabled_through_its_sources_prefix(): void
+    {
+        $this->rootsByPrefix();
+
+        $results = $this->check($this->localizedWith($this->entry()));
+
+        $this->assertSame(
+            ['JSON:API root' => 'pass', 'Credentials' => 'pass', 'Language en' => 'pass', 'Language es' => 'pass', 'Language pt-br' => 'pass', 'Write access' => 'warn'],
+            $this->statuses($results),
+        );
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://cms.test/pt-br/jsonapi' && $request->header('Authorization') === ['Basic '.base64_encode('uploader:s3cret')]);
+        // The default language has no prefix, so it costs no request: the root and the two prefixed ones.
+        Http::assertSentCount(3);
+    }
+
+    public function test_a_declared_language_that_drupal_does_not_enable_fails(): void
+    {
+        $this->rootsByPrefix(['es' => 404]);
+
+        $results = $this->check($this->localizedWith($this->entry()));
+        $statuses = $this->statuses($results);
+
+        $this->assertSame('fail', $statuses['Language es']);
+        $this->assertSame('pass', $statuses['Language pt-br']);
+        $failed = array_values(array_filter($results, fn (CheckResult $r): bool => $r->status === CheckStatus::Fail))[0];
+        $this->assertStringContainsString('HTTP 404', $failed->found);
+        $this->assertStringContainsString('destinations.submissions.localization.languages', (string) $failed->hint);
+    }
+
+    public function test_a_language_subset_is_checked_alone(): void
+    {
+        $this->rootsByPrefix(['es' => 404]);
+
+        $statuses = $this->statuses($this->check($this->localizedWith($this->entry() + ['localization' => ['languages' => ['en', 'pt-br']]])));
+
+        $this->assertArrayNotHasKey('Language es', $statuses);
+        $this->assertSame('pass', $statuses['Language pt-br']);
+    }
+
+    public function test_languages_without_a_source_that_declares_them_are_only_warned_about(): void
+    {
+        $this->rootsByPrefix();
+
+        $results = $this->check($this->localizedWith(['base_url' => 'https://drupal.test', 'auth' => ['username' => 'u', 'password' => 'p'], 'localization' => ['languages' => ['en', 'es']]]));
+        $statuses = $this->statuses($results);
+
+        $this->assertSame('warn', $statuses['Languages']);
+        $this->assertArrayNotHasKey('Language es', $statuses);
+        Http::assertSentCount(1);
+    }
+
+    public function test_the_standing_write_warning_mentions_langcode_only_for_a_destination_with_languages(): void
+    {
+        $this->rootsByPrefix();
+
+        $results = $this->check($this->localizedWith($this->entry()));
+        $write = array_values(array_filter($results, fn (CheckResult $r): bool => $r->check === 'Write access'))[0];
+
+        $this->assertSame(CheckStatus::Warn, $write->status);
+        $this->assertStringContainsString('`langcode`', $write->expected);
+        $this->assertSame('not verified', $write->found);
+    }
+
+    public function test_a_language_whose_connection_fails_is_a_failure(): void
+    {
+        Http::fake(function (Request $request) {
+            if (str_contains($request->url(), '/es/')) {
+                throw new ConnectionException('refused');
+            }
+
+            return Http::response(json_encode(['links' => [], 'meta' => ['links' => ['me' => ['href' => 'x']]]]), 200, ['Content-Type' => 'application/vnd.api+json']);
+        });
+
+        $this->assertSame('fail', $this->statuses($this->check($this->localizedWith($this->entry())))['Language es']);
+    }
 }

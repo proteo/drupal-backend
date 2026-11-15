@@ -66,6 +66,7 @@ class BackendValidator
 
             array_push($results, ...$this->contentTypes($client, $types, $samples));
             array_push($results, ...$this->alias($client, $source, $samples));
+            array_push($results, ...(new LocalizationChecks($this->descriptor, $this->drupal))->run($source, $types));
 
             if ($this->descriptor->search->enabled) {
                 // Search runs on the default Source, so only it uses the limit.

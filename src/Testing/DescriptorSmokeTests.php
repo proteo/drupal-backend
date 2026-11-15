@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
+use Proteo\DrupalBackend\Content\Alternate;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Descriptor\ContentType;
@@ -117,6 +118,91 @@ trait DescriptorSmokeTests
         }
 
         return $bound;
+    }
+
+    /**
+     * Served types that are localized and have an item route in every non-default language of their Source.
+     *
+     * @return array<string, ContentType>
+     */
+    private function localizedItemTypes(): array
+    {
+        return array_filter(
+            $this->drupalDescriptor()->contentTypes,
+            fn (ContentType $type): bool => $type->served && $type->localized && Route::has($type->key) && array_all(
+                $this->nonDefaultLanguages($type),
+                fn (string $locale): bool => Route::has("$locale.$type->key"),
+            ),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function nonDefaultLanguages(ContentType $type): array
+    {
+        return array_values(array_filter($type->languages, fn (string $locale): bool => $locale !== $type->siteLanguage));
+    }
+
+    public function test_localized_item_pages_render_in_their_locale(): void
+    {
+        $types = $this->localizedItemTypes();
+        $this->skipWhen($types === [], 'No localized content type has item routes yet.');
+
+        foreach ($types as $type) {
+            foreach ($this->nonDefaultLanguages($type) as $locale) {
+                $this->fakeLocale($locale);
+                $entity = $this->fakeEntity($type->key);
+                // Built in the locale, so it is the URL the site would link to from a page in that language.
+                $url = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url();
+                $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity));
+
+                $this->assertStringStartsWith("/$locale/", parse_url($url, PHP_URL_PATH), "The URL of [$type->key] in [$locale] must carry its prefix.");
+
+                $this->get($url)
+                    ->assertOk()
+                    ->assertViewHas($type->key, fn (mixed $viewed): bool => $viewed instanceof Entity && $viewed->language() === $locale && ! $viewed->isForeign());
+            }
+        }
+    }
+
+    public function test_a_type_that_is_not_localized_is_not_found_under_a_language_prefix(): void
+    {
+        $descriptor = $this->drupalDescriptor();
+        $this->skipWhen(! $descriptor->localization->enabled, 'Localization is disabled in this descriptor.');
+
+        $types = array_filter($descriptor->contentTypes, fn (ContentType $type): bool => $type->served && ! $type->localized && Route::has($type->key));
+        $this->skipWhen($types === [], 'Every served content type is localized, or none has item routes yet.');
+
+        foreach ($types as $type) {
+            $entity = $this->fakeEntity($type->key);
+            $path = parse_url(app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->url(), PHP_URL_PATH);
+            $this->fakeRouter($entity, ...$this->fakeBoundEntities($type, $entity));
+
+            foreach ($descriptor->localization->nonDefaultLanguages() as $locale) {
+                $this->get("/$locale".$path)->assertNotFound();
+            }
+        }
+    }
+
+    public function test_a_localized_item_exposes_its_alternates_including_itself_and_the_default(): void
+    {
+        $types = $this->localizedItemTypes();
+        $this->skipWhen($types === [], 'No localized content type has item routes yet.');
+
+        foreach ($types as $type) {
+            foreach ($this->nonDefaultLanguages($type) as $locale) {
+                $this->fakeLocale($locale);
+                $entity = $this->fakeEntity($type->key);
+                $alternates = app(ContentMapper::class)->map($type->key, $entity[0], new JsonApiDocument($this->fakeItem($entity)))->alternates();
+                $locales = array_map(fn (Alternate $alternate): string => $alternate->locale, $alternates);
+
+                $this->assertSame($type->languages, $locales, "[$type->key] in [$locale] must link every language it is translated into.");
+                $this->assertSame([$locale], array_values(array_map(fn (Alternate $alternate): string => $alternate->locale, array_filter($alternates, fn (Alternate $alternate): bool => $alternate->current))), "[$type->key] must flag itself as the current alternate.");
+                // The default language's version is what `x-default` points at.
+                $this->assertContains($type->siteLanguage, $locales);
+            }
+        }
     }
 
     public function test_listing_pages_render(): void

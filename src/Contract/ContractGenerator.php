@@ -89,9 +89,59 @@ class ContractGenerator
             $lines[] = '- [ ] Webhook: '.($source->webhookSecret === null
                 ? 'no secret configured, so the webhook is inert; set `cache_flush_webhook.secret` to enable it'
                 : 'POSTs to `'.$this->webhookUrl($source).'`, signed with the shared secret');
+            array_push($lines, ...$this->sourceLanguages($source));
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * What a localized Source's Drupal must provide for its languages; nothing for a monolingual one.
+     *
+     * @return list<string>
+     */
+    private function sourceLanguages(Source $source): array
+    {
+        $localization = $source->localization;
+
+        if (! $localization->enabled) {
+            return [];
+        }
+
+        $languages = '`'.implode('`, `', $localization->languages).'`';
+        $default = $localization->defaultLanguage;
+
+        return [
+            '- [ ] Modules `language`, `content_translation`, `path` and `path_alias` enabled (and JSON:API and Decoupled Router, above)',
+            "- [ ] Language negotiation by URL prefix: the prefix is the language code, and the default language `$default` has no prefix (`/$default` is a 404). JSON:API lives at `/<prefix>{$source->jsonapiPath}/...`",
+            "- [ ] Configured languages are exactly $languages, with `$default` as the default",
+        ];
+    }
+
+    /**
+     * What Drupal must provide for a localized type: translatable content, and the attributes and router the
+     * frontend reads its language versions from.
+     *
+     * @return list<string>
+     */
+    private function localization(ContentType $type): array
+    {
+        if (! $type->localized) {
+            return [];
+        }
+
+        $source = $this->descriptor->source($type->source);
+        $prefix = $source->localization->prefixFor($source->localization->nonDefaultLanguages()[0] ?? '');
+        $example = $prefix === '' ? '/<alias>' : "/$prefix/<alias>";
+        $path = $type->hasAlias() ? ' and its `'.($type->pathSource ?? 'path').'` field' : '';
+
+        return [
+            '',
+            "- [ ] Translatable: the bundle `$type->bundle`$path (content translation enabled)",
+            '- [ ] `langcode` exposed on the resource',
+            "- [ ] `translations` exposed on the item, an object keyed by language code that lists every translation including the original, each with its Drupal-prefixed `path` (e.g. `{\"es\": {\"path\": \"$example\"}}`)",
+            '- [ ] Decoupled Router resolves an alias only through the prefixed endpoint: `/<prefix>/router/translate-path?path=<alias without prefix>`',
+        ];
     }
 
     /**
@@ -179,6 +229,8 @@ class ContractGenerator
             $lines[] = '';
             array_push($lines, ...$native);
         }
+
+        array_push($lines, ...$this->localization($type));
 
         foreach ($this->contributors as $contributor) {
             $extra = $contributor->forContentType($type);
