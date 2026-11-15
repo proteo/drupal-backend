@@ -34,6 +34,7 @@ use Proteo\DrupalBackend\Descriptor\DescriptorValidator;
 use Proteo\DrupalBackend\Descriptor\InvalidDescriptor;
 use Proteo\DrupalBackend\Http\ContentRoutes;
 use Proteo\DrupalBackend\Http\InfrastructureRoutes;
+use Proteo\DrupalBackend\Http\LocalizedRoutes;
 use Proteo\DrupalBackend\Search\NativeQueries;
 use Proteo\DrupalBackend\Search\NativeSearchBackend;
 use Proteo\DrupalBackend\Search\SearchBackend;
@@ -51,6 +52,8 @@ class DrupalBackendServiceProvider extends ServiceProvider
         if ($this->app['config']->has('drupal-backend')) {
             throw InvalidDescriptor::legacyConfig();
         }
+
+        require_once __DIR__.'/helpers.php';
 
         $this->mergeInfrastructureDefaults();
 
@@ -139,6 +142,11 @@ class DrupalBackendServiceProvider extends ServiceProvider
         // Projects that turn `routes.auto` off call this where they want the routes.
         Route::macro('drupalContent', function (string ...$contentTypes): void {
             app(ContentRoutes::class)->register($contentTypes === [] ? null : array_values($contentTypes));
+        });
+
+        // Site routes, registered once per site language: the default unprefixed, the others under `/{locale}`.
+        Route::macro('drupalLocalized', function (\Closure $routes): void {
+            app(LocalizedRoutes::class)->register($routes);
         });
 
         $this->defineRateLimiters();

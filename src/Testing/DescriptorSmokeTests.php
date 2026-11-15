@@ -145,7 +145,7 @@ trait DescriptorSmokeTests
         $this->skipWhen($searchable === null, 'No content type is searchable.');
         Http::fake(['*' => Http::response($this->fakeCollection($searchable, 2))]);
 
-        $this->get(route('search', ['q' => 'smoke']))->assertOk();
+        $this->get(localized_route('search', ['q' => 'smoke']))->assertOk();
     }
 
     public function test_the_related_component_renders_for_each_type_with_a_content_relation(): void

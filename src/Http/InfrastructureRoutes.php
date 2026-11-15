@@ -2,11 +2,14 @@
 
 namespace Proteo\DrupalBackend\Http;
 
+use Closure;
+use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Http\Controllers\DrupalWebhookController;
 use Proteo\DrupalBackend\Http\Controllers\SearchPageController;
 use Proteo\DrupalBackend\Http\Controllers\SearchSuggestionsController;
+use Proteo\DrupalBackend\Http\Middleware\SetContentLocale;
 use Proteo\DrupalBackend\Http\Middleware\VerifyDrupalWebhook;
 
 /**
@@ -49,23 +52,50 @@ class InfrastructureRoutes
 
     private function searchPage(): void
     {
-        $routes = $this->descriptor->routes;
-
-        $this->router->prefix($routes->prefix)
-            ->middleware([...$routes->middleware, 'throttle:content'])
-            ->group(function (): void {
-                $this->router->get('search', SearchPageController::class)->name('search');
-            });
+        $this->localized('throttle:content', function (string $names): Route {
+            return $this->router->get('search', SearchPageController::class)->name($names.'search');
+        });
     }
 
     private function suggestions(): void
     {
-        $routes = $this->descriptor->routes;
+        $this->localized('throttle:search-suggest', function (string $names): Route {
+            return $this->router->get('search/suggest', SearchSuggestionsController::class)->name($names.'search.suggest');
+        });
+    }
 
-        $this->router->prefix($routes->prefix)
-            ->middleware([...$routes->middleware, 'throttle:search-suggest'])
-            ->group(function (): void {
-                $this->router->get('search/suggest', SearchSuggestionsController::class)->name('search.suggest');
-            });
+    /**
+     * Registers the routes once per non-default language that any localized type is served in (those groups
+     * first), then unprefixed; the callback gets the name prefix (`es.` or empty).
+     *
+     * @param  Closure(string): Route  $routes
+     */
+    private function localized(string $throttle, Closure $routes): void
+    {
+        $site = $this->descriptor->localization;
+        $served = [];
+
+        foreach ($this->descriptor->contentTypes as $type) {
+            $served = [...$served, ...$type->languages];
+        }
+
+        foreach ([...$site->nonDefaultLanguages(), null] as $locale) {
+            if ($locale !== null && ! in_array($locale, $served, true)) {
+                continue;
+            }
+
+            $default = $locale ?? ($site->enabled ? $site->defaultLanguage : null);
+            $prefix = trim($locale.'/'.trim($this->descriptor->routes->prefix, '/'), '/');
+
+            $this->router->prefix($prefix)
+                ->middleware([...$this->descriptor->routes->middleware, SetContentLocale::class, $throttle])
+                ->group(function () use ($routes, $locale, $default): void {
+                    $route = $routes($locale === null ? '' : $locale.'.');
+
+                    if ($default !== null) {
+                        $route->defaults('locale', $default);
+                    }
+                });
+        }
     }
 }

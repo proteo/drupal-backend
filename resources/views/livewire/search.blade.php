@@ -46,7 +46,7 @@
     @else
         <nav role="tablist" aria-label="Result types">
             @foreach($visibleTabs as $option)
-                <a href="{{ route('search', ['tab' => $option] + $linkQuery) }}" wire:click.prevent="selectTab('{{ $option }}')" wire:key="tab-{{ $option }}" role="tab" aria-selected="{{ $option === $activeTab ? 'true' : 'false' }}">{{ $tabs->label($option) }} ({{ $results->countLabel($option) }})</a>
+                <a href="{{ localized_route('search', ['tab' => $option] + $linkQuery) }}" wire:click.prevent="selectTab('{{ $option }}')" wire:key="tab-{{ $option }}" role="tab" aria-selected="{{ $option === $activeTab ? 'true' : 'false' }}">{{ $tabs->label($option) }} ({{ $results->countLabel($option) }})</a>
             @endforeach
         </nav>
 

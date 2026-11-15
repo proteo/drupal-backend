@@ -151,7 +151,7 @@ class Search extends Component
             'options' => $this->filterOptions($filterSet, $content),
             'pages' => $pages,
             'failed' => $failed,
-            'searchUrl' => route('search'),
+            'searchUrl' => localized_route('search'),
         ]);
     }
 
