@@ -83,6 +83,19 @@ abstract class DrupalException extends RuntimeException
     }
 
     /**
+     * A visitor-facing message in the current locale. Without a booted application (plain unit tests)
+     * it reads the package's English file directly.
+     */
+    protected static function translate(string $key): string
+    {
+        $app = Container::getInstance();
+
+        return $app instanceof Application && $app->bound('translator')
+            ? __("drupal::errors.$key")
+            : (require __DIR__.'/../../resources/lang/en/errors.php')[$key];
+    }
+
+    /**
      * Without a booted application (plain unit tests) there is nothing to hide.
      */
     private static function inProduction(): bool

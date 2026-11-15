@@ -21,7 +21,7 @@ class SearchForm extends Form
      */
     public static function tooShortMessage(): string
     {
-        return sprintf('Enter at least %d letters or numbers.', app(TermSanitiser::class)->minLength());
+        return trans_choice('drupal::search.min_length', $n = app(TermSanitiser::class)->minLength(), ['count' => $n]);
     }
 
     /**

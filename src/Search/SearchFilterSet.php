@@ -131,7 +131,7 @@ final readonly class SearchFilterSet
 
     public function label(Filter $filter): string
     {
-        return $filter->label ?? Str::headline($filter->key);
+        return __($filter->label ?? Str::headline($filter->key));
     }
 
     /**
@@ -150,7 +150,7 @@ final readonly class SearchFilterSet
         if (Str::isUuid($value)) {
             $values[$filter->key] = $value;
         } else {
-            $problems[] = "Ignored a {$filter->key} filter that is not valid.";
+            $problems[] = __('drupal::search.invalid_filter', ['key' => $filter->key]);
         }
     }
 
@@ -172,7 +172,7 @@ final readonly class SearchFilterSet
         if ($year !== false && $year >= ($filter->firstYear ?? PHP_INT_MIN) && $year <= now()->year) {
             $values[$filter->key] = $year;
         } else {
-            $problems[] = "Ignored a {$filter->key} that is not valid.";
+            $problems[] = __('drupal::search.invalid_value', ['key' => $filter->key]);
         }
     }
 

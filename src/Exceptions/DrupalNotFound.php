@@ -15,6 +15,6 @@ final class DrupalNotFound extends DrupalException
 
     protected function publicMessage(): string
     {
-        return 'Not found.';
+        return self::translate('not_found');
     }
 }

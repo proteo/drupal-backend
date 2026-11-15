@@ -14,7 +14,7 @@ final class DrupalUnavailable extends DrupalException
 
     protected function publicMessage(): string
     {
-        return 'The content service is temporarily unavailable.';
+        return self::translate('unavailable');
     }
 
     protected function headers(): array

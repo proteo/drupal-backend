@@ -14,6 +14,6 @@ final class Unauthorised extends DrupalException
 
     protected function publicMessage(): string
     {
-        return 'The submission could not be sent.';
+        return self::translate('unauthorised');
     }
 }

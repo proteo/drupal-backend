@@ -4,6 +4,7 @@ namespace Proteo\DrupalBackend;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
+use Illuminate\Contracts\Translation\Loader;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
@@ -40,6 +41,7 @@ use Proteo\DrupalBackend\Search\NativeQueries;
 use Proteo\DrupalBackend\Search\NativeSearchBackend;
 use Proteo\DrupalBackend\Search\SearchBackend;
 use Proteo\DrupalBackend\Search\TermSanitiser;
+use Proteo\DrupalBackend\Support\EnglishLastResortLoader;
 use Proteo\DrupalBackend\Upload\DestinationManager;
 use Proteo\DrupalBackend\Validation\BackendValidator;
 use Proteo\DrupalBackend\Validation\ExtensionChecks;
@@ -49,6 +51,8 @@ class DrupalBackendServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->extend('translation.loader', fn (Loader $loader): Loader => new EnglishLastResortLoader($loader, __DIR__.'/../resources/lang/en'));
+
         // config/drupal-backend.php is gone: its content now lives in config/drupal.php.
         if ($this->app['config']->has('drupal-backend')) {
             throw InvalidDescriptor::legacyConfig();
@@ -120,6 +124,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
     {
         // Projects override a view by placing it in resources/views/vendor/drupal.
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'drupal');
+        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', 'drupal');
 
         Livewire::addNamespace(
             'drupal',
@@ -131,6 +136,7 @@ class DrupalBackendServiceProvider extends ServiceProvider
         Blade::componentNamespace('Proteo\\DrupalBackend\\View\\Components', 'drupal');
 
         $this->publishes([__DIR__.'/../config/drupal.php' => config_path('drupal.php')], 'drupal-backend-config');
+        $this->publishes([__DIR__.'/../resources/lang' => $this->app->langPath('vendor/drupal')], 'drupal-backend-lang');
 
         if ($this->app->runningInConsole()) {
             $this->commands([FlushDrupalCache::class, DrupalContract::class, ValidateDrupalBackend::class, ScaffoldContentEntities::class, ScaffoldDestination::class]);

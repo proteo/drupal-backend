@@ -49,6 +49,6 @@ final readonly class SearchTabs
 
     public function label(string $key): string
     {
-        return Str::plural(Str::headline($key));
+        return __(Str::plural(Str::headline($key)));
     }
 }

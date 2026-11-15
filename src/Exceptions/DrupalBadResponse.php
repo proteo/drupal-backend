@@ -14,6 +14,6 @@ final class DrupalBadResponse extends DrupalException
 
     protected function publicMessage(): string
     {
-        return 'The content service returned an invalid response.';
+        return self::translate('bad_response');
     }
 }

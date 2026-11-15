@@ -28,6 +28,6 @@ final class Rejected extends DrupalException
 
     protected function publicMessage(): string
     {
-        return 'The submission could not be accepted.';
+        return self::translate('rejected');
     }
 }

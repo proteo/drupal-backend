@@ -167,7 +167,7 @@ abstract class Upload
 
         // Detail Drupal gives about no field of the form stays in the log in production.
         if (isset($messages['upload']) && app()->isProduction()) {
-            $messages['upload'] = ['The submission could not be accepted.'];
+            $messages['upload'] = [trans('drupal::errors.rejected')];
         }
 
         Log::warning('A Drupal destination rejected an upload.', $rejected->context());
