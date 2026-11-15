@@ -30,6 +30,7 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Changed
 
+- `FakesDrupal` asks the package for the language rules it fakes instead of restating them: the fetch prefix (`ContentLocale::prefix()`), the served language (`ContentLocale::languageOf()`), the `translations` attribute (`Translations`) and a translated alias (`ItemPath::split()` / `compose()`). Faked documents are unchanged.
 - Routes in every language are registered by one module, `LocalizedRoutes`: `group()` (prefixed groups first, `routes.middleware` then `SetContentLocale`, `{locale}.` names, the `locale` default on each route) is used by the content, search and suggestion routes and by `Route::drupalLocalized()`, and `name()` / `baseName()` give the naming rule to `localized_route()` and `PageAlternates`. `ContentRoutes` and `InfrastructureRoutes` take a `LocalizedRoutes`. Registered routes are unchanged.
 - What differs by field type lives on `FieldType`: `read()` (the mapper), `describe()` (the contract), `sample()` (`FakesDrupal`) and `hasText()` (whether it can fill a `seo` slot), so a new type is added in one file.
 - Package messages (search view, minimum-length and ignored-filter notices, public exception and upload rejection messages) are translatable through `drupal::` lang files. English text is unchanged and is registered as a last resort, so `fallback_locale` is not touched. Descriptor tab and filter labels pass through `__()`.

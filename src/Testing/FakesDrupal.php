@@ -9,8 +9,10 @@ use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Assert;
 use Proteo\DrupalBackend\Client\DecoupledRouter;
+use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityDecorator;
+use Proteo\DrupalBackend\Content\Translations;
 use Proteo\DrupalBackend\Descriptor\ContentType;
 use Proteo\DrupalBackend\Descriptor\Descriptor;
 use Proteo\DrupalBackend\Descriptor\FieldType;
@@ -139,12 +141,9 @@ trait FakesDrupal
             return $resource;
         }
 
-        $translations = [];
-        foreach ((array) ($resource['attributes']['translations'] ?? []) as $code => $value) {
-            $translations[] = strtolower((string) (is_string($code) ? $code : $value));
-        }
+        $languages = [ContentLocale::languageOf($type, $resource), ...Translations::from($resource['attributes']['translations'] ?? null)->codes()];
 
-        if (! in_array($this->fakedLocale, [strtolower((string) ($resource['attributes']['langcode'] ?? $type->sourceLanguage)), ...$translations], true)) {
+        if (! in_array($this->fakedLocale, $languages, true)) {
             return null;
         }
 
@@ -167,7 +166,7 @@ trait FakesDrupal
 
         $source = $this->drupalDescriptor()->source($type->source);
         $root = rtrim((string) parse_url($source->baseUrl, PHP_URL_PATH), '/');
-        $prefix = $type->localized ? $source->localization->prefixFor($locale) : '';
+        $prefix = (new ContentLocale($this->drupalDescriptor(), $locale))->prefix($type);
 
         if ($prefix !== '') {
             return str_starts_with($path, $root.'/'.$prefix.'/');
@@ -306,37 +305,36 @@ trait FakesDrupal
     }
 
     /**
+     * The language a faked entity of a localized type is served in: the faked locale, else its Source's default.
+     */
+    private function fakeServedLanguage(ContentType $type): string
+    {
+        return $this->fakedLocale ?? $type->sourceLanguage;
+    }
+
+    /**
+     * An item path of one language rewritten with another language's alias prefix, as Drupal's translated aliases are.
+     */
+    private function aliasIn(ContentType $type, string $path, string $from, string $to): string
+    {
+        $itemPath = $type->itemPath();
+        $parts = $itemPath->split($path, $from);
+
+        // Only a path composed in that language is rewritten; a test's own path, or a system path, is kept as given.
+        if ($parts === null || $itemPath->compose($parts['wildcards'], $parts['alias'], $from) !== $path) {
+            return $path;
+        }
+
+        return $itemPath->compose($parts['wildcards'], $parts['alias'], $to);
+    }
+
+    /**
      * @param  array<string, mixed>  $values
      * @param  array<string, mixed>  $related
      * @param  array<string, mixed>  $attributes
      * @param  bool  $withRelations  Whether relations not named in `$related` get a default resource.
      * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>}
      */
-    /**
-     * The language a generated alias is composed in: only a type with per-language alias prefixes cares.
-     *
-     * @param  array<string, mixed>  $attributes
-     */
-    private function fakeAliasLanguage(ContentType $type, array $attributes): ?string
-    {
-        return $type->localized && $type->aliasPrefix->isMap() ? ($this->fakedLocale ?? $type->sourceLanguage) : null;
-    }
-
-    /**
-     * A generated alias of one language written with another language's alias prefix, as Drupal's translated aliases are.
-     */
-    private function aliasIn(ContentType $type, string $path, string $from, string $to): string
-    {
-        $old = $type->aliasPrefix->for($from);
-        $new = $type->aliasPrefix->for($to);
-
-        if ($old === $new || $old === '' || ! str_starts_with($path, "/$old/")) {
-            return $path;
-        }
-
-        return '/'.($new === '' ? '' : "$new/").substr($path, strlen($old) + 2);
-    }
-
     private function buildFakeEntity(ContentType $type, array $values, array $related, array $attributes, bool $withRelations): array
     {
         $n = ++$this->fakeSequence;
@@ -355,7 +353,7 @@ trait FakesDrupal
             // An explicit null fakes an unaliased item; raw attributes still win.
             // Wildcard values sit between the alias prefix and the alias, so a generated path always fits the structure.
             $wildcards = collect($type->pathStructure->default->wildcards())->mapWithKeys(fn (string $name): array => [$name => (string) ($values[$name] ?? $name.'-'.$n)])->all();
-            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug, $this->fakeAliasLanguage($type, $attributes)), false);
+            data_set($attributes, $type->pathSource ?? 'path', array_key_exists('path', $values) ? $values['path'] : $type->itemPath()->compose($wildcards, $slug, $type->localized ? $this->fakeServedLanguage($type) : null), false);
         }
 
         if ($internalId !== null) {
@@ -364,12 +362,12 @@ trait FakesDrupal
 
         if ($type->localized) {
             // The served language; raw attributes, applied last, still win (a foreign relation sets its own).
-            data_set($attributes, 'langcode', $this->fakedLocale ?? $type->sourceLanguage, false);
+            data_set($attributes, 'langcode', $this->fakeServedLanguage($type), false);
 
             // Translated into every language of its Source unless the test narrows it; a path carries Drupal's prefix.
             $source = $this->drupalDescriptor()->source($type->source);
             $path = $type->hasAlias() ? data_get($attributes, $type->pathSource ?? 'path') : null;
-            $served = $this->fakedLocale ?? $type->sourceLanguage;
+            $served = $this->fakeServedLanguage($type);
             data_set($attributes, 'translations', collect($type->languages)->mapWithKeys(function (string $code) use ($source, $path, $type, $served): array {
                 $prefix = $source->localization->prefixFor($code);
 

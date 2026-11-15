@@ -90,6 +90,17 @@ class LocalizedAliasPrefixTest extends DescriptorTestCase
         $this->assertSame('/author/'.basename($fake[0]['attributes']['path']), $fake[0]['attributes']['translations']['en']['path']);
     }
 
+    public function test_a_faked_path_outside_the_alias_prefix_is_kept_in_every_translation(): void
+    {
+        $this->build(['en' => 'author', 'es' => 'autor', 'pt-br' => 'autor']);
+        $this->fakeLocale('es');
+
+        $fake = $this->fakeEntity('talk', ['path' => '/custom/jorge']);
+
+        $this->assertSame('/custom/jorge', $fake[0]['attributes']['translations']['en']['path']);
+        $this->assertSame('/pt-br/custom/jorge', $fake[0]['attributes']['translations']['pt-br']['path']);
+    }
+
     public function test_a_map_needs_a_localized_type(): void
     {
         $this->assertProblem('content_types.talk.alias_prefix: a map of languages needs a localized content type', ['en' => 'author'], false);
