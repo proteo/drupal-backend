@@ -31,6 +31,16 @@ class DestinationManager
         return $this->resolved[$name] ??= $this->make($this->descriptor->destination($name));
     }
 
+    /**
+     * The languages the Destination's Drupal accepts for writes; empty when it is not localized.
+     *
+     * @return list<string>
+     */
+    public function languages(string $name): array
+    {
+        return $this->descriptor->destination($name)->languages;
+    }
+
     private function make(Destination $destination): DestinationClient
     {
         // Blank values depend on the environment, so they surface on first use rather than at boot.

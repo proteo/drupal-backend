@@ -114,6 +114,9 @@ class ContractGenerator
             $lines[] = '- [ ] The account exists and its credentials are accepted';
             $lines[] = '- [ ] The account can create content and upload files for the target content type (not verifiable by drupal:validate)';
             $lines[] = '- [ ] The account can view its own content, used to confirm an uncertain create (not verifiable by drupal:validate)';
+            if ($destination->languages !== []) {
+                $lines[] = '- [ ] A POST with `langcode` set to each of `'.implode('`, `', $destination->languages).'` at the unprefixed endpoint is accepted, and the content is created in that language (creates content; not verifiable by drupal:validate)';
+            }
             $lines[] = '- No delete permission is needed';
         }
 

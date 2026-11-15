@@ -108,6 +108,7 @@ final class FakeDestinationClient implements DestinationWriter
             attributes: $document['data']['attributes'] ?? [],
             relationships: $document['data']['relationships'] ?? [],
             files: $this->pendingFiles,
+            langcode: isset($document['data']['attributes']['langcode']) ? (string) $document['data']['attributes']['langcode'] : null,
         );
         $this->pendingFiles = [];
 

@@ -48,6 +48,17 @@ abstract class Upload
     }
 
     /**
+     * The language to create the content in. Return null to leave it to Drupal's default.
+     * It is sent only when the Destination lists it in its `languages`; anything else is omitted.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    protected function langcode(array $input): ?string
+    {
+        return app()->getLocale();
+    }
+
+    /**
      * The relationships to send, besides the files, which are added once stored.
      *
      * @param  array<string, mixed>  $input
@@ -98,7 +109,7 @@ abstract class Upload
         $document = $builder->document(
             $resource,
             $uuid,
-            $this->attributes($input),
+            $this->withLangcode($this->attributes($input), $input),
             [...$this->relationships($input), ...$builder->fileRelationships($fields, $stored)],
         );
 
@@ -109,6 +120,28 @@ abstract class Upload
             url: $this->selfLink($response) ?? $client->resourceUrl($path, $uuid),
             document: $response,
         );
+    }
+
+    /**
+     * Adds `langcode` when the hook's code is one the Destination accepts; a locale never makes send() fail.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    private function withLangcode(array $attributes, array $input): array
+    {
+        $code = $this->langcode($input);
+
+        if ($code === null) {
+            return $attributes;
+        }
+
+        $code = strtolower(str_replace('_', '-', trim($code)));
+
+        return in_array($code, $this->destinations->languages($this->destination()), true)
+            ? [...$attributes, 'langcode' => $code]
+            : $attributes;
     }
 
     /**

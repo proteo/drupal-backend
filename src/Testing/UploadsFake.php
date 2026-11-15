@@ -54,6 +54,18 @@ final class UploadsFake
 
     /**
      * @param  class-string  $upload
+     * @param  ?string  $langcode  The language sent; null asserts that none was.
+     */
+    public function assertSentInLanguage(string $upload, ?string $langcode): void
+    {
+        Assert::assertNotEmpty(
+            array_filter($this->sent($upload), fn (SentUpload $sent): bool => $sent->langcode === $langcode),
+            $langcode === null ? "[$upload] was not sent without a language." : "[$upload] was not sent in [$langcode].",
+        );
+    }
+
+    /**
+     * @param  class-string  $upload
      * @param  string  $field  The Drupal field the file went to.
      */
     public function assertFileUploaded(string $upload, string $field, string $filename): void

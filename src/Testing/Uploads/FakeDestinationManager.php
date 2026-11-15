@@ -15,6 +15,11 @@ final class FakeDestinationManager extends DestinationManager
 {
     public function __construct(private readonly Descriptor $descriptor, public readonly FakeDestinationClient $fake = new FakeDestinationClient) {}
 
+    public function languages(string $name): array
+    {
+        return $this->descriptor->destination($name)->languages;
+    }
+
     public function client(string $name, string $upload = ''): DestinationWriter
     {
         $destination = $this->descriptor->destination($name);
