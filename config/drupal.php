@@ -133,6 +133,10 @@ return [
             //   part of the Drupal path alias, and that resource is loaded with the item (the whole request is a 404 if it
             //   can't be) and read on the entity and in the view as `$category`. Wildcards come before `{alias}`, are only
             //   for `node` types with aliased paths, and the paths in Drupal must be configured to match.
+            // - On a localized type it may be a map of language to structure, to translate the literal segments
+            //   (`['en' => 'book/{alias}', 'es' => 'libro/{alias}']`). Only literal text may differ, the map includes the
+            //   site's default language, and a language left out uses the default's. The old form (`/es/book/...`) is then
+            //   a 404. Independent of `alias_prefix`; set both.
             'path_structure' => 'book/{alias}',
             // Drupal side: prepended to {alias} to build the Drupal path alias to look up, and stripped from links.
             // Defaults to the content type key;
