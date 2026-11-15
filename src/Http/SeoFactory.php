@@ -60,7 +60,7 @@ class SeoFactory
 
         if ($seo->alternates === null && $versions !== []) {
             $tags = array_map(fn (Alternate $version): AlternateTag => new AlternateTag($version->hreflang, $version->url), $versions);
-            $default = array_find($versions, fn (Alternate $version): bool => $version->locale === $type->siteLanguage);
+            $default = array_find($versions, fn (Alternate $version): bool => $type->siteLocalization->isDefault($version->locale));
 
             if ($default !== null) {
                 $tags[] = new AlternateTag('x-default', $default->url);

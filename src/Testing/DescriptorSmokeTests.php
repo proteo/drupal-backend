@@ -145,7 +145,7 @@ trait DescriptorSmokeTests
      */
     private function nonDefaultLanguages(ContentType $type): array
     {
-        return array_values(array_filter($type->languages, fn (string $locale): bool => $locale !== $type->siteLanguage));
+        return array_values(array_filter($type->languages, fn (string $locale): bool => ! $type->siteLocalization->isDefault($locale)));
     }
 
     public function test_localized_item_pages_render_in_their_locale(): void
@@ -235,7 +235,7 @@ trait DescriptorSmokeTests
             foreach ($mapped->alternates() as $alternate) {
                 $name = Route::getRoutes()->match(Request::create($alternate->url))->getName();
 
-                $this->assertSame($alternate->locale === $type->siteLanguage ? $type->key : "$alternate->locale.$type->key", $name, "The [$alternate->locale] alternate of [$type->key] must be served by its language's route.");
+                $this->assertSame($type->siteLocalization->isDefault($alternate->locale) ? $type->key : "$alternate->locale.$type->key", $name, "The [$alternate->locale] alternate of [$type->key] must be served by its language's route.");
             }
         }
     }
@@ -298,7 +298,7 @@ trait DescriptorSmokeTests
                 $this->assertSame($type->languages, $locales, "[$type->key] in [$locale] must link every language it is translated into.");
                 $this->assertSame([$locale], array_values(array_map(fn (Alternate $alternate): string => $alternate->locale, array_filter($alternates, fn (Alternate $alternate): bool => $alternate->current))), "[$type->key] must flag itself as the current alternate.");
                 // The default language's version is what `x-default` points at.
-                $this->assertContains($type->siteLanguage, $locales);
+                $this->assertContains($type->siteLocalization->defaultLanguage, $locales);
             }
         }
     }

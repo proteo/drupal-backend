@@ -36,7 +36,7 @@ final readonly class ContentType
      * @param  bool  $localized  Effective: the flag, the site enabled and the Source localized.
      * @param  bool  $localizationFlag  The type's own `localization` flag as declared, whatever the site and Source say.
      * @param  list<string>  $languages  The languages a localized type is served in (its Source's); empty otherwise.
-     * @param  string  $siteLanguage  The site's default language, the one URLs leave unprefixed; meaningful for a localized type.
+     * @param  LocalizationConfig  $siteLocalization  The site's languages; its default is the one URLs leave unprefixed.
      * @param  string  $sourceLanguage  The language of a resource that carries no `langcode`: its Source's default.
      */
     public function __construct(
@@ -75,7 +75,7 @@ final readonly class ContentType
         public bool $localized = false,
         public bool $localizationFlag = false,
         public array $languages = [],
-        public string $siteLanguage = 'en',
+        public LocalizationConfig $siteLocalization = new LocalizationConfig,
         public string $sourceLanguage = 'en',
     ) {}
 
@@ -285,8 +285,8 @@ final readonly class ContentType
                 throw new \InvalidArgumentException("Language [$language] is not one content type [{$this->key}] is served in.");
             }
 
-            // The site default stays unprefixed, as Drupal serves it.
-            $path = $language === $this->siteLanguage ? $path : $language.'/'.ltrim($path, '/');
+            $prefix = $this->siteLocalization->prefixFor($language);
+            $path = $prefix === '' ? $path : $prefix.'/'.ltrim($path, '/');
         }
 
         return url($path);

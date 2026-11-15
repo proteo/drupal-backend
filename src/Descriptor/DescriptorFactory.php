@@ -379,7 +379,7 @@ class DescriptorFactory
             localized: $localized,
             localizationFlag: $flag,
             languages: $localized ? $sources[$sourceName]->localization->languages : [],
-            siteLanguage: (string) $site->defaultLanguage,
+            siteLocalization: $site,
             sourceLanguage: ($sources[$sourceName] ?? null)?->localization->defaultLanguage ?? $site->defaultLanguage ?? 'en',
             served: $role !== Role::Page && $role !== Role::Reference && (PathCapability::tryFrom($entityType) !== null || isset($data['path_structure']) || isset($listing['path'])),
         );

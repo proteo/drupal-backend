@@ -746,7 +746,7 @@ class DescriptorValidator
             $groups[''][] = [$type, null];
 
             foreach ($type->pathStructure->map as $language => $structure) {
-                if ($language !== $type->siteLanguage) {
+                if (! $type->siteLocalization->isDefault($language)) {
                     $groups[$language][] = [$type, $language];
                 }
             }

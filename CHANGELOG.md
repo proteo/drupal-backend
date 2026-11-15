@@ -30,6 +30,7 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ### Changed
 
+- `ContentType::$siteLocalization` holds the site's `LocalizationConfig`, and `ContentType::url()` prefixes a language with its `prefixFor()`; the copied `$siteLanguage` is removed.
 - A document nobody recorded a locale for is mapped as fetched for the active locale by `ContentMapper::entity()`, `entities()` and `entityOrNull()`, so search and related content no longer call `fetchedFor()` before mapping. `fetchedFor($document, null)` still records that a document was fetched for no locale.
 - `FakesDrupal` asks the package for the language rules it fakes instead of restating them: the fetch prefix (`ContentLocale::prefix()`), the served language (`ContentLocale::languageOf()`), the `translations` attribute (`Translations`) and a translated alias (`ItemPath::split()` / `compose()`). Faked documents are unchanged.
 - Routes in every language are registered by one module, `LocalizedRoutes`: `group()` (prefixed groups first, `routes.middleware` then `SetContentLocale`, `{locale}.` names, the `locale` default on each route) is used by the content, search and suggestion routes and by `Route::drupalLocalized()`, and `name()` / `baseName()` give the naming rule to `localized_route()` and `PageAlternates`. `ContentRoutes` and `InfrastructureRoutes` take a `LocalizedRoutes`. Registered routes are unchanged.
