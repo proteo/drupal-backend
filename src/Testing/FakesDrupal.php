@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use LogicException;
+use PHPUnit\Framework\Assert;
 use Proteo\DrupalBackend\Client\DecoupledRouter;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\EntityDecorator;
@@ -100,7 +101,7 @@ trait FakesDrupal
                 foreach ($entities as [$resource]) {
                     $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $resource['type']);
 
-                    if ($type !== null && $type->hasAlias() && $this->expectsPrefix($type, $path) && data_get($resource['attributes'], $type->pathSource ?? 'path') === $alias) {
+                    if ($type !== null && $type->hasAlias() && $this->expectsPrefix($type, $path) && $this->servedInFakedLocale($type, $resource) !== null && data_get($resource['attributes'], $type->pathSource ?? 'path') === $alias) {
                         return Http::response($this->fakeAlias($type->key, $resource['id']));
                     }
                 }
@@ -111,8 +112,10 @@ trait FakesDrupal
             foreach ($entities as $entity) {
                 $type = array_find($this->drupalDescriptor()->contentTypes, fn (ContentType $candidate): bool => $candidate->resourceType() === $entity[0]['type']);
 
-                if ($type !== null && $this->expectsPrefix($type, $path) && str_ends_with($path, '/'.$type->collectionPath.'/'.$entity[0]['id'])) {
-                    return Http::response($this->fakeItem($entity));
+                $served = $type === null ? null : $this->servedInFakedLocale($type, $entity[0]);
+
+                if ($type !== null && $served !== null && $this->expectsPrefix($type, $path) && str_ends_with($path, '/'.$type->collectionPath.'/'.$entity[0]['id'])) {
+                    return Http::response($this->fakeItem([$served, $entity[1]]));
                 }
             }
 
@@ -121,18 +124,50 @@ trait FakesDrupal
     }
 
     /**
-     * Whether a request path carries the fetch prefix a fakeLocale() test expects of the type: the localized type's
+     * The resource as the fake backend serves it under fakeLocale(): a localized type only answers in a language its
+     * `langcode` or `translations` include (else null), and then with `langcode` set to that language. Anything else,
+     * and every request before fakeLocale(), is served as is.
+     *
+     * `translations` may be keyed by language code or list the codes.
+     *
+     * @param  array<string, mixed>  $resource
+     * @return array<string, mixed>|null
+     */
+    private function servedInFakedLocale(ContentType $type, array $resource): ?array
+    {
+        if ($this->fakedLocale === null || ! $type->localized) {
+            return $resource;
+        }
+
+        $translations = [];
+        foreach ((array) ($resource['attributes']['translations'] ?? []) as $code => $value) {
+            $translations[] = strtolower((string) (is_string($code) ? $code : $value));
+        }
+
+        if (! in_array($this->fakedLocale, [strtolower((string) ($resource['attributes']['langcode'] ?? $type->sourceLanguage)), ...$translations], true)) {
+            return null;
+        }
+
+        $resource['attributes']['langcode'] = $this->fakedLocale;
+
+        return $resource;
+    }
+
+    /**
+     * Whether a request path carries the fetch prefix a test expects of the type for a locale: the localized type's
      * language prefix (none for its Source's default), nothing for any other type. Always true before fakeLocale().
      */
-    private function expectsPrefix(ContentType $type, string $path): bool
+    private function expectsPrefix(ContentType $type, string $path, ?string $locale = null): bool
     {
-        if ($this->fakedLocale === null) {
+        $locale ??= $this->fakedLocale;
+
+        if ($locale === null) {
             return true;
         }
 
         $source = $this->drupalDescriptor()->source($type->source);
         $root = rtrim((string) parse_url($source->baseUrl, PHP_URL_PATH), '/');
-        $prefix = $type->localized ? $source->localization->prefixFor($this->fakedLocale) : '';
+        $prefix = $type->localized ? $source->localization->prefixFor($locale) : '';
 
         if ($prefix !== '') {
             return str_starts_with($path, $root.'/'.$prefix.'/');
@@ -145,6 +180,42 @@ trait FakesDrupal
         }
 
         return true;
+    }
+
+    /**
+     * Asserts a collection request of the type was recorded in the locale: through the Source's fetch prefix (none
+     * for its default language) and with the top-level `filter[langcode]=<locale>`. With null it asserts the request
+     * carried neither a language prefix nor a langcode filter.
+     */
+    protected function assertFetchedInLocale(string $contentType, ?string $locale): void
+    {
+        $type = $this->drupalDescriptor()->contentType($contentType);
+        $locale = $locale === null ? null : strtolower($locale);
+        $source = $this->drupalDescriptor()->source($type->source);
+        $expected = $locale === null ? 'no language prefix and no filter[langcode]' : sprintf('prefix [%s] and filter[langcode]=%s', $source->localization->prefixFor($locale) ?: '(none)', $locale);
+
+        $seen = [];
+        $matched = false;
+
+        foreach (Http::recorded() as [$request]) {
+            $path = urldecode((string) parse_url($request->url(), PHP_URL_PATH));
+
+            if (! str_ends_with($path, '/'.$type->collectionPath)) {
+                continue;
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $filter = isset($query['filter']['langcode']) ? (string) $query['filter']['langcode'] : null;
+            $seen[] = $path.' with '.($filter === null ? 'no filter[langcode]' : "filter[langcode]=$filter");
+
+            // A null locale expects the bare endpoint: the default-language prefix is empty, so none must be present.
+            $prefixed = $this->expectsPrefix($type, $path, $locale ?? $source->localization->defaultLanguage);
+            $matched = $matched || ($prefixed && $filter === $locale);
+        }
+
+        Assert::assertTrue($matched, $seen === []
+            ? "No collection request of [$contentType] was recorded; expected $expected."
+            : "No collection request of [$contentType] was fetched in locale [".($locale ?? 'null')."]; expected $expected, recorded: ".implode('; ', $seen).'.');
     }
 
     /**
@@ -269,6 +340,15 @@ trait FakesDrupal
         if ($type->localized) {
             // The served language; raw attributes, applied last, still win (a foreign relation sets its own).
             data_set($attributes, 'langcode', $this->fakedLocale ?? $type->sourceLanguage, false);
+
+            // Translated into every language of its Source unless the test narrows it; a path carries Drupal's prefix.
+            $source = $this->drupalDescriptor()->source($type->source);
+            $path = $type->hasAlias() ? data_get($attributes, $type->pathSource ?? 'path') : null;
+            data_set($attributes, 'translations', collect($type->languages)->mapWithKeys(function (string $code) use ($source, $path): array {
+                $prefix = $source->localization->prefixFor($code);
+
+                return [$code => is_string($path) && $path !== '' ? ['path' => ($prefix === '' ? '' : "/$prefix").$path] : []];
+            })->all(), false);
         }
 
         foreach ($type->fields as $name => $field) {

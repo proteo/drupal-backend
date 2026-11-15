@@ -136,7 +136,7 @@ class FallbackRulesTest extends DescriptorTestCase
     public function test_an_item_served_in_another_language_is_not_found(): void
     {
         $this->fakeLocale('es');
-        $this->fakeRouter($this->fakeEntity('talk', ['path' => '/hi'], attributes: ['langcode' => 'en']));
+        $this->fakeRouter($this->fakeEntity('talk', ['path' => '/hi'], attributes: ['langcode' => 'en', 'translations' => []]));
 
         $this->expectException(DrupalNotFound::class);
 
