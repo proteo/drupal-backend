@@ -17,7 +17,7 @@ class SeoFactoryTest extends TestCase
     {
         $type = (new DescriptorFactory)->make(require __DIR__.'/../Fixtures/conference.php')->contentType('talk');
 
-        return $seo === null ? $type : new ContentType(...[...get_object_vars($type), 'seo' => $seo]);
+        return $seo === null ? $type : $type->with(seo: $seo);
     }
 
     public function test_an_entity_that_provides_its_own_seo_takes_over(): void

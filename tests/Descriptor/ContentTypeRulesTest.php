@@ -44,4 +44,18 @@ class ContentTypeRulesTest extends DescriptorTestCase
         $this->assertFalse($off->isSearchable($off->contentType('talk')));
         $this->assertTrue($off->contentType('talk')->searchable);
     }
+
+    public function test_with_copies_a_type_changing_only_the_named_values(): void
+    {
+        $talk = $this->descriptor($this->fixture('conference'))->contentType('talk');
+
+        $copy = $talk->with(perPage: 3, optional: true);
+
+        $this->assertSame([3, true], [$copy->perPage, $copy->optional]);
+        $this->assertSame([...get_object_vars($talk), 'perPage' => 3, 'optional' => true], get_object_vars($copy));
+        $this->assertNotSame(3, $talk->perPage);
+
+        $this->expectException(\Error::class);
+        $talk->with(notAProperty: 1);
+    }
 }

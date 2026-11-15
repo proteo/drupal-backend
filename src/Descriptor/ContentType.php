@@ -80,6 +80,14 @@ final readonly class ContentType
     ) {}
 
     /**
+     * A copy with the named constructor arguments replaced (`$type->with(seo: $seo)`); an unknown name is an error.
+     */
+    public function with(mixed ...$changes): self
+    {
+        return new self(...[...get_object_vars($this), ...$changes]);
+    }
+
+    /**
      * JSON:API resource name, e.g. "node--talk".
      */
     public function resourceType(): string
