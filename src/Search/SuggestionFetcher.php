@@ -87,14 +87,14 @@ class SuggestionFetcher
             $fields[] = $subtitle->via;
             $query['include'] = $subtitle->via;
             $target = $this->descriptor->contentType((string) $subtitle->to);
-            $query['fields['.$target->resourceType().']'] = $target->titleAttribute();
+            $query['fields['.$target->resourceType().']'] = implode(',', [$target->titleAttribute(), ...$target->languageAttributes()]);
         }
 
         // Conditions are tested on the entry itself, so their attributes must come back.
         array_push($fields, ...$type->conditionAttributes());
         $query += $type->conditionQuery();
 
-        $query['fields['.$type->resourceType().']'] = implode(',', $fields);
+        $query['fields['.$type->resourceType().']'] = implode(',', array_unique([...$fields, ...$type->languageAttributes()]));
 
         return new CollectionRequest($type->collectionPath, $query, $this->descriptor->search->suggestionLimit);
     }

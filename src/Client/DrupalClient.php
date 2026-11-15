@@ -17,6 +17,9 @@ use Throwable;
 /**
  * Typed access to Drupal's JSON:API. Request independent and uncached.
  *
+ * A `prefix` is the Drupal language prefix every request goes through (`/es/jsonapi/...`, `/es/router/...`);
+ * empty for the Source's default language.
+ *
  * Anonymous unless given credentials; it only ever reads.
  */
 final readonly class DrupalClient
@@ -29,6 +32,7 @@ final readonly class DrupalClient
         private int $retries = 2,
         private int $retryDelayMs = 200,
         private ?DestinationAuth $auth = null,
+        private string $prefix = '',
     ) {}
 
     /**
@@ -110,9 +114,9 @@ final readonly class DrupalClient
      */
     public function resolvePath(string $alias): ResolvedPath
     {
-        $url = DecoupledRouter::translateUrl($this->baseUrl, $alias);
+        $url = DecoupledRouter::translateUrl($this->baseUrl, $alias, $this->prefix);
 
-        return DecoupledRouter::parse($this->get($url), $url, $this->jsonapiPath);
+        return DecoupledRouter::parse($this->get($url), $url, $this->jsonapiPath, $this->prefix);
     }
 
     /**
@@ -120,7 +124,7 @@ final readonly class DrupalClient
      */
     private function resourceUrl(string $endpoint, array $query): string
     {
-        $url = $this->baseUrl.$this->jsonapiPath.'/'.ltrim($endpoint, '/');
+        $url = $this->baseUrl.($this->prefix === '' ? '' : '/'.$this->prefix).$this->jsonapiPath.'/'.ltrim($endpoint, '/');
 
         return $query === [] ? $url : $url.'?'.http_build_query($query);
     }

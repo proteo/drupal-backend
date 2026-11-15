@@ -18,11 +18,14 @@ final class DecoupledRouter
     private const string ENDPOINT = '/router/translate-path';
 
     /**
-     * The request that asks where an alias leads.
+     * The request that asks where an alias leads. A language prefix goes before the endpoint and never inside
+     * `path`: Drupal resolves an alias only through the prefix of its own language.
+     *
+     * @param  string  $prefix  The fetch prefix, empty for the Source's default language.
      */
-    public static function translateUrl(string $baseUrl, string $alias): string
+    public static function translateUrl(string $baseUrl, string $alias, string $prefix = ''): string
     {
-        return $baseUrl.self::ENDPOINT.'?path='.str_replace('%2F', '/', rawurlencode($alias));
+        return $baseUrl.($prefix === '' ? '' : '/'.$prefix).self::ENDPOINT.'?path='.str_replace('%2F', '/', rawurlencode($alias));
     }
 
     /**
@@ -49,11 +52,12 @@ final class DecoupledRouter
      * @param  array<string, mixed>  $payload  The decoded answer.
      * @param  string  $url  The request, for the error context.
      * @param  string  $jsonapiPath  The Source's JSON:API root, which the individual link is relative to.
+     * @param  string  $prefix  The fetch prefix the request went through; Drupal's link repeats it before the root.
      *
      * @throws DrupalNotFound When the alias leads to no resource.
      * @throws DrupalBadResponse When the answer is not what the protocol says.
      */
-    public static function parse(array $payload, string $url, string $jsonapiPath): ResolvedPath
+    public static function parse(array $payload, string $url, string $jsonapiPath, string $prefix = ''): ResolvedPath
     {
         $individual = $payload['jsonapi']['individual'] ?? null;
         if (! is_string($individual) || $individual === '') {
@@ -62,15 +66,15 @@ final class DecoupledRouter
 
         // The link is absolute; only its path under the JSON:API root matters.
         $path = (string) parse_url($individual, PHP_URL_PATH);
-        $prefix = $jsonapiPath.'/';
+        $root = $prefix === '' || str_starts_with($path, $jsonapiPath.'/') ? $jsonapiPath.'/' : '/'.$prefix.$jsonapiPath.'/';
         $resourceName = $payload['jsonapi']['resourceName'] ?? null;
         $bundle = $payload['entity']['bundle'] ?? null;
 
-        if (! str_starts_with($path, $prefix) || ! is_string($resourceName) || ! is_string($bundle)) {
+        if (! str_starts_with($path, $root) || ! is_string($resourceName) || ! is_string($bundle)) {
             throw new DrupalBadResponse(['url' => $url, 'reason' => 'unexpected path translation']);
         }
 
-        return new ResolvedPath(substr($path, strlen($prefix)), $resourceName, $bundle);
+        return new ResolvedPath(substr($path, strlen($root)), $resourceName, $bundle);
     }
 
     /**

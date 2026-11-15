@@ -29,11 +29,28 @@ class ContentFetcher
 
     private ?WildcardResolver $resolver = null;
 
+    /** The locale fixed by forLocale(); null follows the request. */
+    private ?string $locale = null;
+
     public function __construct(
         private readonly DrupalManager $drupal,
         private readonly Descriptor $descriptor,
         private readonly ContentMapper $content,
     ) {}
+
+    /**
+     * A fetcher fixed to one language, for console commands and queued jobs that run outside a request.
+     * The language is clamped like the request's: outside the site languages it becomes the default.
+     */
+    public function forLocale(string $locale): static
+    {
+        $fetcher = clone $this;
+        // The lookup and resolver hold closures bound to this instance.
+        $fetcher->lookup = $fetcher->resolver = null;
+        $fetcher->locale = $locale;
+
+        return $fetcher;
+    }
 
     /**
      * @param  array<string, string>  $wildcards  Wildcard name to value; every wildcard of the type's path structure is required.
@@ -166,8 +183,20 @@ class ContentFetcher
         return $this->content->entityOrNull($contentType, $response->data(), $response->document);
     }
 
+    /**
+     * The only place the package reads the active locale. A type that is not localized always uses the
+     * Source's default language, whatever the locale.
+     */
     private function drupalFor(ContentType $type): CachedDrupal
     {
-        return $this->drupal->source($type->source);
+        if (! $type->localized) {
+            return $this->drupal->source($type->source);
+        }
+
+        $site = $this->descriptor->localization;
+        $locale = strtolower($this->locale ?? app()->getLocale());
+        $locale = $site->has($locale) ? $locale : (string) $site->defaultLanguage;
+
+        return $this->drupal->source($type->source, $this->descriptor->source($type->source)->localization->prefixFor($locale));
     }
 }

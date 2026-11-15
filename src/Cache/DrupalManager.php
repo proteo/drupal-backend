@@ -19,15 +19,16 @@ class DrupalManager
 
     /**
      * @param  ?string  $name  The default Source when omitted.
+     * @param  string  $prefix  The fetch prefix (see `LocalizationConfig::prefixFor()`); empty for the Source's default language.
      */
-    public function source(?string $name = null): CachedDrupal
+    public function source(?string $name = null, string $prefix = ''): CachedDrupal
     {
         $name ??= $this->descriptor->defaultSource;
 
-        return $this->resolved[$name] ??= new CachedDrupal($this->client($this->descriptor->source($name)), $name, $this->descriptor->search->cacheSeconds, $this->descriptor->cache);
+        return $this->resolved[$name."\0".$prefix] ??= new CachedDrupal($this->client($this->descriptor->source($name), $prefix), $name, $this->descriptor->search->cacheSeconds, $this->descriptor->cache, $prefix);
     }
 
-    public function client(Source $source): DrupalClient
+    public function client(Source $source, string $prefix = ''): DrupalClient
     {
         // A Source's own overrides win over the shared settings.
         $http = $this->descriptor->http->with($source->overrides, "sources.$source->name");
@@ -39,6 +40,7 @@ class DrupalManager
             connectTimeout: $http->connectTimeout,
             retries: $http->retries,
             retryDelayMs: $http->retryDelayMs,
+            prefix: $prefix,
         );
     }
 

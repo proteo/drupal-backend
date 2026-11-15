@@ -28,12 +28,15 @@ final class CachedDrupal
      * @param  string  $source  Name of the Source this cache serves; each has its own generation.
      * @param  int  $searchWindow  Seconds a search result is served without refetching; 0 disables search caching.
      * @param  CacheConfig  $cache  The descriptor's cache settings, fixed when it loads.
+     * @param  string  $prefix  The fetch prefix this instance serves; part of every key, and omitted from it when empty so
+     *                          keys of a Source without localization keep their shape. The generation is the Source's, shared by all prefixes.
      */
     public function __construct(
         private readonly DrupalClient $client,
         private readonly string $source = 'default',
         private readonly int $searchWindow = 60,
         private readonly CacheConfig $cache = new CacheConfig,
+        private readonly string $prefix = '',
     ) {}
 
     /**
@@ -197,7 +200,7 @@ final class CachedDrupal
     {
         $generation = $this->store()->get(self::generationKey($this->source), 'initial');
 
-        return 'drupal:'.$this->source.':'.$generation.':'.sha1(json_encode($parts, JSON_THROW_ON_ERROR));
+        return 'drupal:'.$this->source.':'.$generation.':'.sha1(json_encode($this->prefix === '' ? $parts : ['prefix' => $this->prefix, ...$parts], JSON_THROW_ON_ERROR));
     }
 
     private function enabled(): bool

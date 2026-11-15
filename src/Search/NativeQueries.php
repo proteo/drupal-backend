@@ -51,7 +51,7 @@ final readonly class NativeQueries
         if ($active) {
             $query += $type->includeQuery('listing') + array_filter(['sort' => $sort]);
         } else {
-            $query['fields['.$type->resourceType().']'] = implode(',', array_filter([$type->titleAttribute(), ...$type->conditionAttributes()]));
+            $query['fields['.$type->resourceType().']'] = implode(',', array_unique(array_filter([$type->titleAttribute(), ...$type->conditionAttributes(), ...$type->languageAttributes()])));
         }
 
         return new CollectionRequest($type->collectionPath, $query, $limit ?? $this->config->nativeLimit, $offset);

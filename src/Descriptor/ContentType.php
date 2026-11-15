@@ -231,6 +231,17 @@ final readonly class ContentType
     }
 
     /**
+     * What a localized type's sparse fieldset must carry besides its own attributes: `langcode` on every request
+     * (it names the served language), `translations` on item requests only. Nothing for a type that is not localized.
+     *
+     * @return list<string>
+     */
+    public function languageAttributes(bool $item = false): array
+    {
+        return $this->localized ? ['langcode', ...($item ? ['translations'] : [])] : [];
+    }
+
+    /**
      * The attribute holding the item's display name.
      */
     public function titleAttribute(): ?string
