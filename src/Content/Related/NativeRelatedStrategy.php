@@ -33,7 +33,6 @@ class NativeRelatedStrategy implements RelatedStrategy
     public function related(RelatedRequest $request): Collection
     {
         $source = $this->descriptor->contentType($request->source->type);
-        $locale = new ContentLocale($this->descriptor);
         $wanted = [];
 
         foreach ($request->criteria as $position => $criterion) {
@@ -67,10 +66,6 @@ class NativeRelatedStrategy implements RelatedStrategy
                     $candidates[$item['id']] ??= ['type' => $type, 'item' => $item, 'document' => $document];
                 }
             }
-        }
-
-        foreach ($candidates as $candidate) {
-            $this->content->fetchedFor($candidate['document'], $locale->for($candidate['type']));
         }
 
         foreach ($candidates as $id => $candidate) {

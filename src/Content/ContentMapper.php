@@ -34,6 +34,8 @@ class ContentMapper
     private WeakMap $extras;
 
     /**
+     * The locale each document was fetched for; '' records that it was fetched for none.
+     *
      * @var WeakMap<JsonApiDocument, string>
      */
     private WeakMap $locales;
@@ -53,22 +55,17 @@ class ContentMapper
 
     /**
      * Records the locale a document was fetched for; every localized entity mapped from it (related ones too)
-     * is flagged foreign when it is served in another language. Without it nothing is.
+     * is flagged foreign when it is served in another language; null flags nothing. A document nobody recorded is
+     * taken as fetched for the active locale when entity(), entities() or entityOrNull() first maps it.
      */
     public function fetchedFor(JsonApiDocument $document, ?string $locale): void
     {
-        if ($locale === null) {
-            unset($this->locales[$document]);
-
-            return;
-        }
-
-        $this->locales[$document] = $locale;
+        $this->locales[$document] = $locale ?? '';
     }
 
     public function localeOf(JsonApiDocument $document): ?string
     {
-        return $this->locales[$document] ?? null;
+        return ($this->locales[$document] ?? '') ?: null;
     }
 
     /**
@@ -98,6 +95,7 @@ class ContentMapper
      */
     public function entity(string $contentType, array $resource, JsonApiDocument $document, array $bound = []): Entity
     {
+        $this->fetchedInActiveLocale($contentType, $document);
         $entity = $this->map($contentType, $resource, $document, $bound);
         $this->decorate($document);
 
@@ -114,6 +112,7 @@ class ContentMapper
      */
     public function entities(string $contentType, array $resources, JsonApiDocument $document): Collection
     {
+        $this->fetchedInActiveLocale($contentType, $document);
         $entities = collect($resources)->map(fn (array $resource): Entity => $this->map($contentType, $resource, $document));
         $this->decorate($document);
 
@@ -127,10 +126,22 @@ class ContentMapper
      */
     public function entityOrNull(string $contentType, array $resource, JsonApiDocument $document): ?Entity
     {
+        $this->fetchedInActiveLocale($contentType, $document);
         $entity = $this->mapOrNull($contentType, $resource, $document);
         $this->decorate($document);
 
         return $entity;
+    }
+
+    /**
+     * A document fetched outside LocalizedDrupal (a search, related content) was fetched for the active locale, as
+     * ContentLocale gives it to the type mapped from it.
+     */
+    private function fetchedInActiveLocale(string $contentType, JsonApiDocument $document): void
+    {
+        if (! isset($this->locales[$document])) {
+            $this->fetchedFor($document, (new ContentLocale($this->descriptor))->for($this->descriptor->contentType($contentType)));
+        }
     }
 
     /**

@@ -139,6 +139,18 @@ class EntityLanguageTest extends DescriptorTestCase
         $this->assertFalse($this->map($this->localized(), null, 'talk', attributes: ['langcode' => 'es'])->isForeign());
     }
 
+    public function test_a_document_nobody_recorded_is_mapped_as_fetched_in_the_active_locale(): void
+    {
+        $mapper = $this->localized();
+        $this->fakeLocale('es');
+        $fake = $this->fakeEntity('talk', attributes: ['langcode' => 'en']);
+
+        // As search and related content map what they fetched: no fetchedFor() before mapping.
+        $talk = $mapper->entities('talk', [$fake[0]], new JsonApiDocument($this->fakeItem($fake)))->first();
+
+        $this->assertTrue($talk->isForeign());
+    }
+
     public function test_the_entity_stays_immutable_and_serialises_with_its_language(): void
     {
         $talk = $this->map($this->localized(), 'es', 'talk', ['path' => '/x'], attributes: ['langcode' => 'en']);

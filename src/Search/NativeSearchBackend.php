@@ -5,7 +5,6 @@ namespace Proteo\DrupalBackend\Search;
 use Illuminate\Support\Collection;
 use Proteo\DrupalBackend\Client\DrupalResponse;
 use Proteo\DrupalBackend\Client\JsonApiDocument;
-use Proteo\DrupalBackend\Content\ContentLocale;
 use Proteo\DrupalBackend\Content\ContentMapper;
 use Proteo\DrupalBackend\Content\Entity;
 use Proteo\DrupalBackend\Content\Listing;
@@ -215,9 +214,6 @@ class NativeSearchBackend implements SearchBackend
      */
     private function mapItems(string $key, array $data, JsonApiDocument $document): Collection
     {
-        // Entities of a localized type know the locale they were fetched for, so their relations can be told foreign.
-        $this->content->fetchedFor($document, (new ContentLocale($this->descriptor))->for($this->descriptor->contentType($key)));
-
         return $this->content->entities($key, array_values($data), $document)->values();
     }
 }
