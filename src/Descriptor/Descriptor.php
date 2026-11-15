@@ -28,6 +28,7 @@ final readonly class Descriptor
         public CacheConfig $cache = new CacheConfig,
         public RelatedConfig $related = new RelatedConfig,
         public array $destinations = [],
+        public LocalizationConfig $localization = new LocalizationConfig,
         public int $schemaVersion = self::SCHEMA_VERSION,
     ) {}
 
@@ -62,6 +63,16 @@ final readonly class Descriptor
     public function isSearchable(ContentType $type): bool
     {
         return $this->search->enabled && $type->searchable;
+    }
+
+    /**
+     * The languages a localized type is served in: its Source's. Empty for a type that is not localized.
+     *
+     * @return list<string>
+     */
+    public function languagesFor(ContentType $type): array
+    {
+        return $type->localized ? $this->source($type->source)->localization->languages : [];
     }
 
     /**

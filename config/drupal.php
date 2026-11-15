@@ -272,6 +272,16 @@ return [
         'term' => ['min' => 2, 'max' => 100, 'max_words' => 10],
     ],
 
+    // Serve content in several languages (optional; leave out for a monolingual site). The default language
+    // has no URL prefix, the others are served under their code (/es/..., /pt-br/...). A language is one
+    // lowercase code: it is the Drupal langcode, the URL prefix and the hreflang. Per-type, per-Source and
+    // per-Destination keys are described in the Localization guide:
+    //   'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
+    //   sources.{name}.localization:  ['languages' => ['en', 'es']] or false (monolingual)
+    //   content_types.{key}.localization:  true
+    //   destinations.{name}.localization:  ['languages' => ['en', 'es']]
+    // A Page's `routes` entry may also be a map: 'about' => ['en' => '/about', 'es' => '/acerca-de'].
+
     // The item and listing pages of the content types above. With `auto` on, the package registers them
     // all itself. Turn it off to register them where you want, in routes/web.php:
     //   Route::drupalContent('book', 'author', 'category');

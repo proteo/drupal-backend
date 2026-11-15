@@ -15,6 +15,12 @@ class DescriptorValidator
     /** Names the Entity base class owns. */
     public const array BUILT_IN_NAMES = ['id', 'type', 'path', 'url', 'nid', 'tid'];
 
+    /** What a language code looks like: lowercase, as it serves for Drupal's langcode, the URL prefix and `hreflang`. */
+    public const string LANGUAGE_CODE = '/^[a-z]{2,3}(-[a-z0-9]+)*$/';
+
+    /** The first segment of the search page's URL. */
+    private const string SEARCH_PATH = 'search';
+
     /** URL parameters of the search page. */
     public const array RESERVED_PARAMETERS = ['q', 'sort', 'tab', 'page'];
 
@@ -35,6 +41,7 @@ class DescriptorValidator
         $this->settings($descriptor, $problems);
         $this->sources($descriptor, $problems);
         $this->destinations($descriptor, $problems);
+        $this->localization($descriptor, $problems);
 
         foreach ($descriptor->contentTypes as $type) {
             $this->contentType($descriptor, $type, $capabilities, $problems);
@@ -44,6 +51,7 @@ class DescriptorValidator
         $this->listings($descriptor, $problems);
         $this->shapes($descriptor, $problems);
         $this->search($descriptor, $capabilities, $problems);
+        $this->routeCollisions($descriptor, $problems);
 
         return $problems;
     }
@@ -220,6 +228,191 @@ class DescriptorValidator
 
         if ($type->routes !== [] && $type->role !== Role::Page) {
             $problems[] = "$at.routes: only a Page has routes.";
+        }
+
+        $this->typeLocalization($descriptor, $type, $problems);
+    }
+
+    /**
+     * @param  list<string>  $problems
+     */
+    private function typeLocalization(Descriptor $descriptor, ContentType $type, array &$problems): void
+    {
+        $at = "content_types.$type->key";
+        $site = $descriptor->localization;
+        $source = $descriptor->sources[$type->source] ?? null;
+
+        // An explicit `enabled => false` keeps the flags but ignores them; a missing block is a mistake.
+        if ($type->localizationFlag && ! $site->declared) {
+            $problems[] = "$at.localization: the type is localized but the site is not; declare the root `localization` block (enabled, languages, default_language).";
+        } elseif ($type->localizationFlag && $site->enabled && $source !== null && ! $source->localization->enabled) {
+            $problems[] = "$at.localization: Source [$type->source] is monolingual, so the type cannot be localized.";
+        }
+
+        foreach ($type->localizedRoutes as $slug => $map) {
+            if (! $type->localized) {
+                $problems[] = "$at.routes.$slug: a map of language to URL needs a localized type.";
+
+                continue;
+            }
+
+            foreach (array_keys($map) as $code) {
+                if (! in_array($code, $source->localization->languages, true)) {
+                    $problems[] = "$at.routes.$slug: [$code] is not a language of Source [$type->source].";
+                }
+            }
+
+            if (! isset($map[$site->defaultLanguage])) {
+                $problems[] = "$at.routes.$slug: the map must include the site default language [$site->defaultLanguage].";
+            }
+        }
+    }
+
+    /**
+     * What the site, its Sources and its Destinations declare about languages. Nothing is checked while the
+     * site's localization is off: it is inert.
+     *
+     * @param  list<string>  $problems
+     */
+    private function localization(Descriptor $descriptor, array &$problems): void
+    {
+        $site = $descriptor->localization;
+
+        if (! $site->enabled) {
+            return;
+        }
+
+        $this->languageList($site->languages, 'localization.languages', $problems);
+
+        if (count($site->languages) < 2) {
+            $problems[] = 'localization.languages: at least two languages are required (got '.count($site->languages).'); remove the block or set enabled to false for a monolingual site.';
+        }
+
+        if ($site->defaultLanguage === null) {
+            $problems[] = 'localization.default_language: required when localization is enabled; one of ['.implode(', ', $site->languages).'].';
+        } elseif (! in_array($site->defaultLanguage, $site->languages, true)) {
+            $problems[] = "localization.default_language: [$site->defaultLanguage] is not one of the languages [".implode(', ', $site->languages).'].';
+        }
+
+        foreach ($descriptor->sources as $source) {
+            $local = $source->localization;
+            $at = "sources.$source->name.localization";
+
+            if (! $local->enabled) {
+                continue;
+            }
+
+            if ($local->languages !== $site->languages) {
+                $this->languageList($local->languages, "$at.languages", $problems);
+            }
+
+            foreach (array_diff($local->languages, $site->languages) as $code) {
+                $problems[] = "$at.languages: [$code] is not a site language.";
+            }
+
+            if (! in_array($local->defaultLanguage, $local->languages, true)) {
+                $problems[] = "$at.default_language: [$local->defaultLanguage] must be one of the Source's languages [".implode(', ', $local->languages).'].';
+            }
+
+            if ($site->defaultLanguage !== null && ! in_array($site->defaultLanguage, $local->languages, true)) {
+                $problems[] = "$at.languages: must include the site default language [$site->defaultLanguage].";
+            }
+        }
+
+        foreach ($descriptor->destinations as $destination) {
+            if (! $destination->declaresLanguages) {
+                continue;
+            }
+
+            $at = "destinations.$destination->name.localization.languages";
+            $this->languageList($destination->languages, $at, $problems);
+
+            foreach (array_diff($destination->languages, $site->languages) as $code) {
+                $problems[] = "$at: [$code] is not a site language.";
+            }
+
+            $source = $destination->source === null ? null : ($descriptor->sources[$destination->source] ?? null);
+
+            if ($source !== null) {
+                foreach (array_diff(array_intersect($destination->languages, $site->languages), $source->localization->languages) as $code) {
+                    $problems[] = "$at: [$code] is not a language of Source [$source->name].";
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @param  list<string>  $problems
+     */
+    private function languageList(array $codes, string $at, array &$problems): void
+    {
+        foreach ($codes as $code) {
+            if (preg_match(self::LANGUAGE_CODE, $code) !== 1) {
+                $problems[] = "$at: [$code] is not a language code; use lowercase letters and digits such as [en] or [pt-br].";
+            }
+        }
+
+        foreach (array_keys(array_filter(array_count_values($codes), fn (int $count): bool => $count > 1)) as $code) {
+            $problems[] = "$at: [$code] is listed twice.";
+        }
+    }
+
+    /**
+     * A non-default language code is the first URL segment of its localized routes, so no route may start with it.
+     *
+     * @param  list<string>  $problems
+     */
+    private function routeCollisions(Descriptor $descriptor, array &$problems): void
+    {
+        $codes = [];
+
+        foreach ($descriptor->contentTypes as $type) {
+            if ($type->localized) {
+                array_push($codes, ...$descriptor->source($type->source)->localization->nonDefaultLanguages());
+            }
+        }
+
+        $codes = array_unique($codes);
+
+        if ($codes === []) {
+            return;
+        }
+
+        $check = function (string $at, string $path) use ($codes, &$problems): void {
+            $first = explode('/', trim($path, '/'))[0];
+
+            if (in_array($first, $codes, true)) {
+                $problems[] = "$at: starts with [$first], which is also a language's URL prefix; rename the segment or the language.";
+            }
+        };
+
+        foreach ($descriptor->contentTypes as $type) {
+            $at = "content_types.$type->key";
+
+            if ($type->served) {
+                $literal = $type->pathStructure->segments[0];
+                if (preg_match('/[{}]/', $literal) !== 1) {
+                    $check("$at.path_structure", $literal);
+                }
+                if ($type->aliasPrefix !== '') {
+                    $check("$at.alias_prefix", $type->aliasPrefix);
+                }
+            }
+
+            if ($type->listingPath !== null) {
+                $check("$at.listing.path", $type->listingPath);
+            }
+
+            foreach ($type->routes as $slug => $url) {
+                foreach ($type->localizedRoutes[$slug] ?? [$url] as $one) {
+                    $check("$at.routes.$slug", $one);
+                }
+            }
+        }
+
+        if ($descriptor->search->enabled) {
+            $check('search', self::SEARCH_PATH);
         }
     }
 
@@ -426,8 +619,10 @@ class DescriptorValidator
                 }
                 $slugs[$slug] = $page->key;
 
-                if (! str_starts_with($url, '/')) {
-                    $problems[] = "content_types.$page->key.routes.$slug: the URL must start with a slash.";
+                foreach ($page->localizedRoutes[$slug] ?? [$url] as $one) {
+                    if (! str_starts_with($one, '/')) {
+                        $problems[] = "content_types.$page->key.routes.$slug: the URL must start with a slash.";
+                    }
                 }
             }
         }

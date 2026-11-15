@@ -42,4 +42,32 @@ class DescriptorSchemaTest extends TestCase
 
         $this->assertSame([], DescriptorSchema::unknownKeys($config));
     }
+
+    public function test_localization_is_known_at_the_root_and_on_sources_types_and_destinations(): void
+    {
+        $config = [
+            'localization' => ['enabled' => true, 'languages' => ['en', 'es'], 'default_language' => 'en'],
+            'sources' => ['main' => ['localization' => ['languages' => ['en'], 'default_language' => 'en']]],
+            'content_types' => ['article' => ['localization' => true]],
+            'destinations' => ['up' => ['localization' => ['languages' => ['en']]]],
+        ];
+
+        $this->assertSame([], DescriptorSchema::unknownKeys($config));
+        $this->assertSame([], DescriptorSchema::unknownKeys([...$config, 'sources' => ['main' => ['localization' => false]]]));
+    }
+
+    public function test_a_misspelled_localization_key_is_reported_at_every_level(): void
+    {
+        $config = [
+            'localization' => ['enable' => true],
+            'sources' => ['main' => ['localization' => ['language' => ['en']]]],
+            'destinations' => ['up' => ['localization' => ['default_language' => 'en']]],
+        ];
+
+        $this->assertSame([
+            'localization.enable: unknown key; did you mean [enabled]?',
+            'sources.main.localization.language: unknown key; did you mean [languages]?',
+            'destinations.up.localization.default_language: unknown key.',
+        ], DescriptorSchema::unknownKeys($config));
+    }
 }

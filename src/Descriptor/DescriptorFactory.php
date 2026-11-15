@@ -31,21 +31,23 @@ class DescriptorFactory
             throw InvalidDescriptor::removedKeys($removed);
         }
 
+        $site = $this->localization($config['localization'] ?? null, 'localization');
+
         $sources = [];
         foreach ($this->map($config, 'sources') as $name => $source) {
-            $sources[(string) $name] = $this->source((string) $name, $this->array($source, "sources.$name"));
+            $sources[(string) $name] = $this->source((string) $name, $this->array($source, "sources.$name"), $site);
         }
 
         $destinations = [];
         foreach ($this->map($config, 'destinations') as $name => $destination) {
-            $destinations[(string) $name] = $this->destination((string) $name, $this->array($destination, "destinations.$name"), $sources);
+            $destinations[(string) $name] = $this->destination((string) $name, $this->array($destination, "destinations.$name"), $sources, $site);
         }
 
         $default = $config['default_source'] ?? (isset($sources['default']) ? 'default' : array_key_first($sources));
 
         $types = [];
         foreach ($this->map($config, 'content_types') as $key => $type) {
-            $types[(string) $key] = $this->contentType((string) $key, $this->array($type, "content_types.$key"), (string) $default, $this->map($config, 'content_types'));
+            $types[(string) $key] = $this->contentType((string) $key, $this->array($type, "content_types.$key"), (string) $default, $this->map($config, 'content_types'), $site, $sources);
         }
 
         return new Descriptor(
@@ -60,13 +62,14 @@ class DescriptorFactory
             cache: CacheConfig::from($this->map($config, 'cache')),
             related: RelatedConfig::from($this->map($config, 'related')),
             destinations: $destinations,
+            localization: $site,
         );
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    private function source(string $name, array $data): Source
+    private function source(string $name, array $data, LocalizationConfig $site): Source
     {
         $webhook = $this->map($data, 'cache_flush_webhook');
         $flush = $this->map($this->map($data, 'flush_cache'), 'also');
@@ -81,14 +84,88 @@ class DescriptorFactory
             webhookTolerance: isset($webhook['tolerance']) ? (int) $webhook['tolerance'] : null,
             flushAlsoSources: array_values(array_map('strval', (array) ($flush['sources'] ?? []))),
             overrides: $this->httpOverrides($data, "sources.$name"),
+            localization: $this->sourceLocalization($data['localization'] ?? null, $site, "sources.$name.localization"),
         );
+    }
+
+    /**
+     * The site's block: absent is disabled; `enabled => false` is declared but inert. Whether the codes and
+     * their number make sense is the validator's.
+     */
+    private function localization(mixed $block, string $at): LocalizationConfig
+    {
+        if ($block === null || $block === false) {
+            return new LocalizationConfig(declared: $block === false);
+        }
+
+        $data = $this->array($block, $at);
+
+        return new LocalizationConfig(
+            enabled: (bool) ($data['enabled'] ?? false),
+            languages: $this->languageCodes($data['languages'] ?? [], "$at.languages"),
+            defaultLanguage: $this->languageCode($data['default_language'] ?? null, "$at.default_language"),
+            declared: true,
+        );
+    }
+
+    /**
+     * A Source's languages: the site's unless the block narrows them or sets its own default; `false`, or a
+     * site that is not localized, makes it monolingual.
+     */
+    private function sourceLocalization(mixed $block, LocalizationConfig $site, string $at): LocalizationConfig
+    {
+        if (! $site->enabled || $block === false) {
+            return new LocalizationConfig(declared: $block !== null);
+        }
+
+        if ($block === null) {
+            return new LocalizationConfig(true, $site->languages, $site->defaultLanguage);
+        }
+
+        if (! is_array($block)) {
+            throw InvalidDescriptor::because($at, 'an array is required (or false for a monolingual Source)');
+        }
+
+        $data = $block;
+
+        return new LocalizationConfig(
+            enabled: true,
+            languages: array_key_exists('languages', $data) ? $this->languageCodes($data['languages'], "$at.languages") : $site->languages,
+            defaultLanguage: $this->languageCode($data['default_language'] ?? null, "$at.default_language") ?? $site->defaultLanguage,
+            declared: true,
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function languageCodes(mixed $value, string $at): array
+    {
+        if (! is_array($value)) {
+            throw InvalidDescriptor::because($at, 'a list of language codes is required, e.g. [\'en\', \'es\']');
+        }
+
+        return array_values(array_map(fn (mixed $code): string => $this->languageCode($code, $at) ?? throw InvalidDescriptor::because($at, 'language codes must be non-empty strings'), $value));
+    }
+
+    private function languageCode(mixed $value, string $at): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (! is_string($value)) {
+            throw InvalidDescriptor::because($at, 'a language code (a string) is required');
+        }
+
+        return strtolower(trim($value)) ?: null;
     }
 
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, Source>  $sources
      */
-    private function destination(string $name, array $data, array $sources): Destination
+    private function destination(string $name, array $data, array $sources, LocalizationConfig $site): Destination
     {
         $at = "destinations.$name";
 
@@ -100,6 +177,15 @@ class DescriptorFactory
         $source = $sourceName === null ? null : ($sources[$sourceName] ?? null);
         $declaresBaseUrl = array_key_exists('base_url', $data);
         $ownBaseUrl = RawValue::nullableString($data, 'base_url', $at);
+        $block = $data['localization'] ?? null;
+        $declaresLanguages = $site->enabled && is_array($block);
+
+        // Absent inherits the named Source's languages; `false` opts out. A site that is not localized makes it inert.
+        $languages = match (true) {
+            ! $site->enabled || $block === false => [],
+            is_array($block) => $this->languageCodes($block['languages'] ?? [], "$at.localization.languages"),
+            default => $source?->localization->languages ?? [],
+        };
 
         return new Destination(
             name: $name,
@@ -109,6 +195,8 @@ class DescriptorFactory
             jsonapiPath: $source !== null ? $source->jsonapiPath : '/'.(trim((string) ($data['jsonapi_path'] ?? ''), '/') ?: 'jsonapi'),
             declaresBaseUrl: $declaresBaseUrl,
             overrides: $this->httpOverrides(array_intersect_key($data, array_flip(Destination::HTTP_KEYS)), $at),
+            languages: $languages,
+            declaresLanguages: $declaresLanguages,
         );
     }
 
@@ -164,8 +252,9 @@ class DescriptorFactory
     /**
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $rawTypes  Every content type's raw configuration, to expand dotted includes.
+     * @param  array<string, Source>  $sources
      */
-    private function contentType(string $key, array $data, string $defaultSource, array $rawTypes): ContentType
+    private function contentType(string $key, array $data, string $defaultSource, array $rawTypes, LocalizationConfig $site, array $sources): ContentType
     {
         $at = "content_types.$key";
         $entityType = $this->string($data, 'entity_type', $at);
@@ -177,6 +266,9 @@ class DescriptorFactory
         $listing = $this->map($data, 'listing');
         $search = $this->map($data, 'search');
         $searchable = (bool) ($search['enabled'] ?? $role === Role::Primary);
+        $sourceName = (string) ($data['source'] ?? $defaultSource);
+        $flag = (bool) ($data['localization'] ?? false);
+        [$routes, $localizedRoutes] = $this->pageRoutes($this->map($data, 'routes'), $site, "$at.routes");
 
         $fields = [];
         $reserved = [];
@@ -211,7 +303,7 @@ class DescriptorFactory
         return new ContentType(
             key: $key,
             role: $role,
-            source: (string) ($data['source'] ?? $defaultSource),
+            source: $sourceName,
             entityType: $entityType,
             bundle: $bundle,
             // Defaults to JSON:API's own path; JSON:API Extras may move the resource.
@@ -239,14 +331,52 @@ class DescriptorFactory
             optional: (bool) ($data['optional'] ?? false),
             seo: isset($data['seo']) ? $this->seo($this->array($data['seo'], "$at.seo")) : null,
             views: array_map('strval', $this->map($data, 'views')),
-            routes: array_map('strval', $this->map($data, 'routes')),
+            routes: $routes,
             suggestSubtitle: isset($search['suggest_subtitle']) ? (string) $search['suggest_subtitle'] : null,
             dottedIncludes: $this->dottedIncludes($relations, $this->map($data, 'includes'), $rawTypes, $at),
             decorator: isset($data['decorator']) ? (string) $data['decorator'] : null,
             pathSource: $reserved['path'] ?? null,
             internalIdSources: array_intersect_key($reserved, ['nid' => true, 'tid' => true]),
+            localized: $flag && $site->enabled && ($sources[$sourceName]->localization->enabled ?? false),
+            localizationFlag: $flag,
+            localizedRoutes: $localizedRoutes,
             served: $role !== Role::Page && $role !== Role::Reference && (PathCapability::tryFrom($entityType) !== null || isset($data['path_structure']) || isset($listing['path'])),
         );
+    }
+
+    /**
+     * A Page's `routes`: a slug maps to one URL, or to a URL per language.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{array<string, string>, array<string, array<string, string>>} The URL per slug (a map's default language), and the maps.
+     */
+    private function pageRoutes(array $data, LocalizationConfig $site, string $at): array
+    {
+        $urls = [];
+        $maps = [];
+
+        foreach ($data as $slug => $entry) {
+            if (! is_array($entry)) {
+                $urls[(string) $slug] = (string) $entry;
+
+                continue;
+            }
+
+            $map = [];
+            foreach ($entry as $code => $url) {
+                $map[$this->languageCode((string) $code, "$at.$slug") ?? throw InvalidDescriptor::because("$at.$slug", 'language codes must be non-empty')] = (string) $url;
+            }
+
+            if ($map === []) {
+                throw InvalidDescriptor::because("$at.$slug", 'a URL, or a map of language code to URL, is required');
+            }
+
+            $maps[(string) $slug] = $map;
+            // The URL the default (unprefixed) routes serve; the validator reports a map that has none.
+            $urls[(string) $slug] = $map[$site->defaultLanguage ?? ''] ?? reset($map);
+        }
+
+        return [$urls, $maps];
     }
 
     /**

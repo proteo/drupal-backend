@@ -23,7 +23,8 @@ final readonly class ContentType
      * @param  array<string, int>  $termFields  Own fields matched by a typed term, with weights.
      * @param  array<string, int>  $relatedTermFields  Related paths matched by a typed term, with weights.
      * @param  array<string, string>  $referencedBy  Content type key to the field holding this type's UUID.
-     * @param  array<string, string>  $routes  Page slug to URL.
+     * @param  array<string, string>  $routes  Page slug to URL; for a slug with a per-locale map, the site default language's URL.
+     * @param  array<string, array<string, string>>  $localizedRoutes  Page slug to its per-locale URLs, for the slugs declared as a map.
      * @param  array{item?: string, index?: string}  $views
      * @param  array<string, string>  $dottedIncludes  Dotted include entries (`documents.file`) to their expanded path.
      * @param  ?class-string  $decorator  Optional EntityDecorator adding extras to the type's entities.
@@ -31,6 +32,8 @@ final readonly class ContentType
      * @param  bool  $served  Whether the item and listing routes exist: a node or term has an alias; any other entity type opts in with `path_structure` or `listing.path`.
      * @param  ?string  $pathSource  Dot path into `attributes` holding the path alias, from the reserved `fields.path` entry.
      * @param  array<string, string>  $internalIdSources  The reserved `fields.nid` / `fields.tid` entries as declared, to their dot path.
+     * @param  bool  $localized  Effective: the flag, the site enabled and the Source localized.
+     * @param  bool  $localizationFlag  The type's own `localization` flag as declared, whatever the site and Source say.
      */
     public function __construct(
         public string $key,
@@ -65,6 +68,9 @@ final readonly class ContentType
         public array $dottedIncludes = [],
         public ?string $pathSource = null,
         public array $internalIdSources = [],
+        public bool $localized = false,
+        public bool $localizationFlag = false,
+        public array $localizedRoutes = [],
     ) {}
 
     /**

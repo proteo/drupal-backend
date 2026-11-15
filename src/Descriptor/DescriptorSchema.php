@@ -32,6 +32,8 @@ final class DescriptorSchema
             'frontend_url' => true,
             'cache_flush_webhook' => ['secret' => true, 'tolerance' => true],
             'flush_cache' => ['also' => ['sources' => true]],
+            // A subset of the site's languages and its own default, or false for a monolingual Source.
+            'localization' => ['languages' => true, 'default_language' => true],
             // Per-Source HTTP overrides of the shared settings above.
             'timeout' => true,
             'connect_timeout' => true,
@@ -46,6 +48,7 @@ final class DescriptorSchema
             'timeout' => true,
             'connect_timeout' => true,
             'auth' => ['type' => true, 'username' => true, 'password' => true],
+            'localization' => ['languages' => true],
         ];
 
         $type = [
@@ -81,6 +84,7 @@ final class DescriptorSchema
             'views' => ['item' => true, 'index' => true],
             'decorator' => true,
             'routes' => ['*' => true],
+            'localization' => true,
         ];
 
         return [
@@ -91,6 +95,7 @@ final class DescriptorSchema
             'cache' => ['enabled' => true, 'fresh' => true, 'stale' => true, 'negative' => true, 'store' => true],
             'related' => ['max_requests' => true],
             'schema_version' => true,
+            'localization' => ['enabled' => true, 'languages' => true, 'default_language' => true],
             'sources' => ['*' => $source],
             'default_source' => true,
             'destinations' => ['*' => $destination],

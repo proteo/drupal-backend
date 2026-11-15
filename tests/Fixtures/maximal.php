@@ -16,6 +16,7 @@ $config = array_replace_recursive($config, [
     'retry_delay_ms' => 150,
     'cache' => ['enabled' => false, 'fresh' => 120, 'stale' => 3600, 'negative' => 30, 'store' => 'array'],
     'related' => ['max_requests' => 6],
+    'localization' => ['enabled' => true, 'languages' => ['en', 'es', 'pt-br'], 'default_language' => 'en'],
 
     'sources' => [
         'default' => [
@@ -26,6 +27,7 @@ $config = array_replace_recursive($config, [
             'connect_timeout' => 3,
             'retries' => 1,
             'retry_delay_ms' => 90,
+            'localization' => ['languages' => ['en', 'es'], 'default_language' => 'es'],
         ],
     ],
 
@@ -33,6 +35,7 @@ $config = array_replace_recursive($config, [
         'submissions' => [
             'source' => 'default',
             'auth' => ['type' => 'basic', 'username' => 'uploader', 'password' => 'secret'],
+            'localization' => ['languages' => ['es']],
         ],
         'standalone' => [
             'base_url' => 'https://uploads.test',
@@ -45,6 +48,7 @@ $config = array_replace_recursive($config, [
 
     'content_types' => [
         'talk' => [
+            'localization' => true,
             'path_structure' => 'talks/{alias}',
             'views' => ['item' => 'talks.show', 'index' => 'talks.list'],
             'search' => [
